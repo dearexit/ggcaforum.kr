@@ -1197,41 +1197,11 @@ function exportConfiguredHTML(){
   let html='<!DOCTYPE html>\n'+document.documentElement.outerHTML;
 
   // 기존 BAKED 설정 제거
-  html=html.replace(/<!--BAKED-START--><script>(function(){
-  window.__BAKED_NS__='org_AYP07__';
-  var k='org_AYP07__settings';
-  var full={"orgName": "아네농사회적협동조합", "orgCode": "AYP07", "projName": "엄마들의 관계회복 커뮤니티 프로젝트 “10시 10분”", "period": "2026. 6. ~ 2026. 11. 10.", "agency": "안양시공익활동지원센터", "repName": "안기복", "manager": "안기복", "totalBudget": 2800000, "centerUrl": "https://script.google.com/macros/s/AKfycbyuXNrzdtuqQ-1L4LQMhLmCcvuqegaW9PxZ2IBsRbeb-6MI6f01PrNYijR2HMyhgD3rFg/exec", "drafter": {"pos": "담당자", "name": "안기복"}, "reviewer": {"pos": "", "name": ""}, "approver": {"pos": "대표", "name": "안기복"}, "budget": {"강사비": 1100000, "단순인건비": 480000, "임차비": 750000, "물품구입비": 270000, "홍보비": 200000}, "settingsPassword": "ayp2026"};
-  var existing=localStorage.getItem(k);
-  if(!existing){
-    localStorage.setItem(k,JSON.stringify(full));
-  } else {
-    try{
-      var s=JSON.parse(existing);
-      s.settingsPassword='ayp2026';
-      localStorage.setItem(k,JSON.stringify(s));
-    }catch(e){localStorage.setItem(k,JSON.stringify(full));}
-  }
-  localStorage.setItem('org_AYP07__settingsLocked','true');
-})()</script><!--BAKED-END-->/,'');
+  html=html.replace(/<!--BAKED-START-->[\s\S]*?<!--BAKED-END-->/,'');
 
   // 새 단체 설정 주입
   const settingsJson=JSON.stringify(cur);
-  const inject='<!--BAKED-START--><script>(function(){
-  window.__BAKED_NS__='org_AYP07__';
-  var k='org_AYP07__settings';
-  var full={"orgName": "아네농사회적협동조합", "orgCode": "AYP07", "projName": "엄마들의 관계회복 커뮤니티 프로젝트 “10시 10분”", "period": "2026. 6. ~ 2026. 11. 10.", "agency": "안양시공익활동지원센터", "repName": "안기복", "manager": "안기복", "totalBudget": 2800000, "centerUrl": "https://script.google.com/macros/s/AKfycbyuXNrzdtuqQ-1L4LQMhLmCcvuqegaW9PxZ2IBsRbeb-6MI6f01PrNYijR2HMyhgD3rFg/exec", "drafter": {"pos": "담당자", "name": "안기복"}, "reviewer": {"pos": "", "name": ""}, "approver": {"pos": "대표", "name": "안기복"}, "budget": {"강사비": 1100000, "단순인건비": 480000, "임차비": 750000, "물품구입비": 270000, "홍보비": 200000}, "settingsPassword": "ayp2026"};
-  var existing=localStorage.getItem(k);
-  if(!existing){
-    localStorage.setItem(k,JSON.stringify(full));
-  } else {
-    try{
-      var s=JSON.parse(existing);
-      s.settingsPassword='ayp2026';
-      localStorage.setItem(k,JSON.stringify(s));
-    }catch(e){localStorage.setItem(k,JSON.stringify(full));}
-  }
-  localStorage.setItem('org_AYP07__settingsLocked','true');
-})()</script><!--BAKED-END-->';
+  const inject='<!--BAKED-START--><script>(function(){window.__BAKED_NS__=\''+newNS+'\';var k=\''+newNS+'settings\';var full='+settingsJson+';if(!localStorage.getItem(k)){localStorage.setItem(k,JSON.stringify(full));}localStorage.setItem(\''+newNS+'settingsLocked\',\'true\');})()</sc'+'ript><!--BAKED-END-->';
   html=html.replace(/<head>/i,'<head>\n'+inject+'\n');
 
   const blob=new Blob([html],{type:'text/html;charset=utf-8'});
