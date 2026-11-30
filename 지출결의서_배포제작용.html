@@ -1236,17 +1236,22 @@ let attachedFileNames=[];
 function _compressImage(file,maxPx,quality){
   return new Promise(res=>{
     const reader=new FileReader();
+    reader.onerror=()=>_readDataURL(file).then(res);
     reader.onload=e=>{
+      const orig=e.target.result;
       const img=new Image();
+      img.onerror=()=>res(orig); // HEIC 등 미지원 형식 → 원본 그대로 사용
       img.onload=()=>{
-        let w=img.width,h=img.height;
-        if(w>maxPx||h>maxPx){if(w>=h){h=Math.round(h*maxPx/w);w=maxPx;}else{w=Math.round(w*maxPx/h);h=maxPx;}}
-        const canvas=document.createElement('canvas');
-        canvas.width=w;canvas.height=h;
-        canvas.getContext('2d').drawImage(img,0,0,w,h);
-        res(canvas.toDataURL('image/jpeg',quality));
+        try{
+          let w=img.width,h=img.height;
+          if(w>maxPx||h>maxPx){if(w>=h){h=Math.round(h*maxPx/w);w=maxPx;}else{w=Math.round(w*maxPx/h);h=maxPx;}}
+          const canvas=document.createElement('canvas');
+          canvas.width=w;canvas.height=h;
+          canvas.getContext('2d').drawImage(img,0,0,w,h);
+          res(canvas.toDataURL('image/jpeg',quality));
+        }catch(_){res(orig);}
       };
-      img.src=e.target.result;
+      img.src=orig;
     };
     reader.readAsDataURL(file);
   });
@@ -1263,15 +1268,18 @@ async function handleAttach(input){
       if(!confirm(`"${file.name}" 이 이미 있습니다. 교체하시겠습니까?`))continue;
       attachedFileData.splice(exists,1);
     }
-    let data;
-    // 이미지는 1600px, 80% 품질로 자동 압축
-    if(file.type.startsWith('image/')&&file.size>300*1024){
-      data=await _compressImage(file,1600,0.8);
-    }else{
-      data=await _readDataURL(file);
+    try{
+      let data;
+      if(file.type.startsWith('image/')&&file.size>300*1024){
+        data=await _compressImage(file,1600,0.8);
+      }else{
+        data=await _readDataURL(file);
+      }
+      const compSize=Math.round(data.length*0.75);
+      attachedFileData.push({name:file.name,type:file.type||'application/octet-stream',size:compSize,originalSize:file.size,data});
+    }catch(err){
+      toast(`⚠️ "${file.name}" 첨부 실패 — 다른 형식으로 변환 후 시도하세요.`);
     }
-    const compSize=Math.round(data.length*0.75);
-    attachedFileData.push({name:file.name,type:file.type,size:compSize,originalSize:file.size,data});
   }
   attachedFileNames=attachedFileData.map(f=>f.name);
   renderAttachList();
