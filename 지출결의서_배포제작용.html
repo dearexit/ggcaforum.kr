@@ -2258,6 +2258,10 @@ function updateHeaderTitle(){
   document.getElementById('e-payDate').value=today;
   updateBackupStatus();
   applySettingsLock();
+  if(settingsLocked){
+    const entryBtn=document.querySelectorAll('.tab-btn')[1];
+    if(entryBtn) _switchTab('tab-entry',entryBtn);
+  }
   updateHeaderTitle();
 })();
 </script>
