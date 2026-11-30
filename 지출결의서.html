@@ -1415,7 +1415,16 @@ function printResolutionObj(r, returnHtml=false){
     <div class="sign-area">
       위와 같이 지출 결의하오니 결재하여 주시기 바랍니다.<br>
       <div style="margin-top:6px;">${todayStr}</div>
-      <div class="sign-line" style="display:inline-block;position:relative;">${S.orgName||'(단체명)'} ${S.approver?.pos||'대표'} ${S.repName||''} &nbsp;<span style="position:relative;display:inline-block;">(인)${sigSeal?`<img src="${sigSeal}" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);max-height:54px;max-width:54px;object-fit:contain;opacity:0.85;mix-blend-mode:multiply;">`:''}</span></div>
+      <div style="display:inline-flex;align-items:flex-end;gap:24px;margin-top:4px;">
+        <div style="text-align:center;">
+          ${_sigImg(sigDrafter,54,36)}
+          <div class="sign-line">${S.orgName||'(단체명)'} ${S.drafter?.pos||'담당자'} <strong>${S.drafter?.name||''}</strong></div>
+        </div>
+        <div style="text-align:center;">
+          <span style="position:relative;display:inline-block;">${_sigImg(sigApprover,54,36)}</span>
+          <div class="sign-line" style="position:relative;">${S.approver?.pos||'대표'} <strong>${S.repName||''}</strong> &nbsp;<span style="position:relative;display:inline-block;">(인)${sigSeal?`<img src="${sigSeal}" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);max-height:54px;max-width:54px;object-fit:contain;opacity:0.85;mix-blend-mode:multiply;">`:''}</span></div>
+        </div>
+      </div>
     </div>
 
     <div style="margin-top:16px;padding:8px 10px;background:#f9f9f9;border:1px dashed #bbb;font-size:8.5pt;color:#555;line-height:1.8;">

@@ -761,8 +761,9 @@ function _numToKor(n){
 /* 결의서 HTML 생성 — 원본 양식 (출력/ZIP 공용) */
 function _buildResHtml(r, d, orgCode){
   const totalSum=(r.items||[]).reduce((s,i)=>s+(Number(i.amount)||0),0);
-  const today=new Date();
-  const todayStr=`${today.getFullYear()}년 ${today.getMonth()+1}월 ${today.getDate()}일`;
+  const _pdSrc=r.payDate||r.planDate||'';
+  const _pd=_pdSrc?new Date(_pdSrc):null;
+  const todayStr=_pd&&!isNaN(_pd)?`${_pd.getFullYear()}년 ${_pd.getMonth()+1}월 ${_pd.getDate()}일`:`&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;년 &nbsp;&nbsp;&nbsp;월 &nbsp;&nbsp;&nbsp;일`;
 
   /* 결재란 */
   const approvalHTML=`<table class="approval-table" style="width:100%;margin-bottom:14px;">
@@ -863,7 +864,14 @@ function _buildResHtml(r, d, orgCode){
     <div class="sign-area">
       위와 같이 지출 결의하오니 결재하여 주시기 바랍니다.<br>
       <div style="margin-top:6px;">${todayStr}</div>
-      <div class="sign-line">${d.orgName||orgCode} 대표  (인)</div>
+      <div style="display:inline-flex;align-items:flex-end;gap:24px;margin-top:4px;">
+        <div style="text-align:center;">
+          <div class="sign-line">${d.orgName||orgCode} ${d.drafter?.pos||'담당자'} <strong>${d.drafter?.name||d.manager||''}</strong></div>
+        </div>
+        <div style="text-align:center;">
+          <div class="sign-line">${d.approver?.pos||'대표'} <strong>${d.repName||''}</strong> &nbsp;(인)</div>
+        </div>
+      </div>
     </div>
   </div>`;
 
