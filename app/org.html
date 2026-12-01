@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>지출결의서 시스템</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Noto Sans KR',sans-serif;background:#f0f4f8;min-height:100vh}
+header{background:#1a3a5c;color:#fff;padding:12px 20px;display:flex;align-items:center;justify-content:space-between}
+.header-title{font-size:16px;font-weight:700}
+.header-sub{font-size:12px;opacity:.75;margin-top:2px}
+.logout-btn{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3);color:#fff;border-radius:6px;padding:6px 14px;font-size:13px;cursor:pointer}
+.logout-btn:hover{background:rgba(255,255,255,.25)}
+.tabs{background:#fff;border-bottom:2px solid #e2e8f0;display:flex;padding:0 16px;overflow-x:auto}
+.tab-btn{padding:12px 20px;font-size:14px;font-weight:600;color:#64748b;border:none;background:none;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-2px;white-space:nowrap}
+.tab-btn.active{color:#2563eb;border-bottom-color:#2563eb}
+.tab-btn:hover:not(.active){color:#334155}
+.tab-panel{display:none;padding:20px;max-width:960px;margin:0 auto}
+.tab-panel.active{display:block}
+.card{background:#fff;border-radius:10px;box-shadow:0 1px 6px rgba(0,0,0,.08);padding:20px;margin-bottom:16px}
+.card-title{font-size:15px;font-weight:700;color:#1a3a5c;margin-bottom:16px;padding-bottom:10px;border-bottom:1px solid #e2e8f0}
+label{display:block;font-size:13px;font-weight:600;color:#374151;margin-bottom:5px}
+input,select,textarea{width:100%;border:1.5px solid #d1d5db;border-radius:7px;padding:9px 12px;font-size:14px;outline:none;transition:border-color .2s;background:#fff}
+input:focus,select:focus,textarea:focus{border-color:#2563eb}
+input[type=date]{font-family:inherit}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:14px}
+.form-group{margin-bottom:14px}
+.btn{border:none;border-radius:7px;padding:9px 18px;font-size:13px;font-weight:700;cursor:pointer;transition:.2s}
+.btn-primary{background:#2563eb;color:#fff}
+.btn-primary:hover{background:#1d4ed8}
+.btn-secondary{background:#e2e8f0;color:#374151}
+.btn-secondary:hover{background:#cbd5e1}
+.btn-danger{background:#ef4444;color:#fff}
+.btn-danger:hover{background:#dc2626}
+.btn-success{background:#059669;color:#fff}
+.btn-success:hover{background:#047857}
+.btn-sm{padding:5px 10px;font-size:12px}
+.btn-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.items-table{width:100%;border-collapse:collapse;font-size:13px;overflow-x:auto;display:block}
+.items-table th{background:#f1f5f9;padding:8px 10px;text-align:left;border:1px solid #e2e8f0;font-weight:600;color:#374151;white-space:nowrap}
+.items-table td{padding:6px 8px;border:1px solid #e2e8f0;vertical-align:middle}
+.items-table td input,.items-table td select{padding:5px 7px;font-size:13px;border-width:1px}
+.items-table td input[type=number]{text-align:right}
+table.list-table{width:100%;border-collapse:collapse;font-size:13px}
+table.list-table th{background:#f1f5f9;padding:10px 12px;text-align:left;border-bottom:2px solid #e2e8f0;font-weight:600;color:#374151;white-space:nowrap}
+table.list-table td{padding:10px 12px;border-bottom:1px solid #e2e8f0;vertical-align:middle}
+table.list-table tr:hover td{background:#f8fafc}
+table.list-table tr.clickable{cursor:pointer}
+.badge{display:inline-block;padding:2px 8px;border-radius:12px;font-size:11px;font-weight:600}
+.badge-blue{background:#dbeafe;color:#1d4ed8}
+.badge-green{background:#d1fae5;color:#065f46}
+.budget-row{margin-bottom:14px}
+.budget-label{display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px}
+.budget-label span:first-child{font-weight:600;color:#1a3a5c}
+.progress-bar{height:10px;background:#e2e8f0;border-radius:5px;overflow:hidden}
+.progress-fill{height:100%;background:#2563eb;border-radius:5px;transition:width .3s}
+.progress-fill.over{background:#ef4444}
+.budget-nums{display:flex;gap:16px;font-size:12px;color:#64748b;margin-top:4px}
+.total-box{background:#f1f5f9;border-radius:8px;padding:14px 18px;display:flex;justify-content:space-between;align-items:center}
+.total-box-label{font-size:14px;font-weight:600;color:#374151}
+.total-box-val{font-size:18px;font-weight:700;color:#1a3a5c}
+.attach-preview{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.attach-item{position:relative;border:1px solid #e2e8f0;border-radius:6px;overflow:hidden}
+.attach-item img{width:80px;height:80px;object-fit:cover;display:block}
+.attach-remove{position:absolute;top:2px;right:2px;background:rgba(0,0,0,.55);color:#fff;border:none;border-radius:50%;width:18px;height:18px;font-size:10px;cursor:pointer;display:flex;align-items:center;justify-content:center;line-height:1}
+.settings-grid{display:grid;grid-template-columns:140px 1fr;gap:8px 16px;font-size:14px;align-items:start}
+.settings-grid .sk{font-weight:600;color:#374151;padding-top:2px}
+.settings-grid .sv{color:#1a3a5c;padding-top:2px}
+.sig-box{display:flex;gap:16px;flex-wrap:wrap;margin-top:8px}
+.sig-slot{text-align:center}
+.sig-slot img{max-height:60px;max-width:120px;border:1px solid #e2e8f0;border-radius:6px;padding:4px}
+.sig-slot div{font-size:12px;color:#64748b;margin-top:4px}
+.toast{position:fixed;bottom:24px;right:24px;background:#1a3a5c;color:#fff;padding:12px 20px;border-radius:8px;font-size:14px;font-weight:600;box-shadow:0 4px 16px rgba(0,0,0,.2);z-index:9999;transition:opacity .3s;opacity:0}
+.toast.show{opacity:1}
+.spinner-wrap{display:flex;align-items:center;justify-content:center;padding:40px;color:#64748b;font-size:14px}
+.spinner{display:inline-block;width:20px;height:20px;border:2px solid #cbd5e1;border-top-color:#2563eb;border-radius:50%;animation:spin .8s linear infinite;margin-right:10px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.empty-state{text-align:center;padding:40px;color:#94a3b8;font-size:14px}
+.res-no-box{display:flex;align-items:center;gap:10px}
+.res-no-box input{max-width:100px}
+.error-msg{background:#fef2f2;color:#dc2626;border:1px solid #fecaca;border-radius:7px;padding:10px 14px;font-size:13px;margin-bottom:14px;display:none}
+
+/* Print styles */
+@media print {
+  body>*:not(#printArea){display:none!important}
+  #printArea{display:block!important;position:fixed;top:0;left:0;width:100%;height:100%}
+  #printArea *{visibility:visible}
+  @page{margin:12mm 14mm;size:A4}
+}
+#printArea{display:none}
+.print-wrap{font-family:'Noto Sans KR',serif;font-size:13px;color:#000;padding:0;line-height:1.6}
+.print-header{text-align:center;border-bottom:3px double #000;padding-bottom:10px;margin-bottom:14px}
+.print-org{font-size:14px;font-weight:700}
+.print-proj{font-size:12px;margin-top:2px}
+.print-title{font-size:24px;font-weight:900;letter-spacing:12px;margin:14px 0 8px}
+.print-meta{display:flex;justify-content:space-between;font-size:12px;margin-bottom:12px}
+.print-table{width:100%;border-collapse:collapse;font-size:12px;margin-bottom:12px}
+.print-table th{background:#e8e8e8;padding:6px 8px;border:1px solid #555;font-weight:700;text-align:center}
+.print-table td{padding:6px 8px;border:1px solid #555;vertical-align:middle}
+.print-table td.num{text-align:right}
+.print-table td.cen{text-align:center}
+.print-total{text-align:right;font-size:14px;font-weight:700;margin-bottom:16px}
+.print-sign-wrap{margin-top:20px}
+.print-sign-title{font-size:13px;margin-bottom:8px}
+.print-sign-row{display:inline-flex;align-items:flex-end;gap:28px}
+.print-sign-box{text-align:center}
+.print-sign-img{height:52px;display:flex;align-items:center;justify-content:center;margin-bottom:4px}
+.print-sign-img img{max-height:52px;max-width:100px;object-fit:contain}
+.print-sign-line{border-bottom:1px solid #333;padding-bottom:2px;min-width:120px;font-size:12px}
+.print-attach-title{font-size:12px;font-weight:700;margin:12px 0 6px}
+.print-attach-imgs{display:flex;flex-wrap:wrap;gap:8px}
+.print-attach-imgs img{max-height:160px;max-width:200px;border:1px solid #aaa;object-fit:contain}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <div class="header-title" id="hdrOrg">지출결의서 시스템</div>
+    <div class="header-sub" id="hdrProj">로딩 중...</div>
+  </div>
+  <button class="logout-btn" onclick="doLogout()">로그아웃</button>
+</header>
+<div class="tabs">
+  <button class="tab-btn active" onclick="switchTab('entry',this)">📝 지출입력</button>
+  <button class="tab-btn" onclick="switchTab('list',this)">📋 목록</button>
+  <button class="tab-btn" onclick="switchTab('status',this)">📊 집행현황</button>
+  <button class="tab-btn" onclick="switchTab('settings',this)">⚙️ 설정</button>
+</div>
+
+<!-- 지출입력 tab -->
+<div class="tab-panel active" id="tab-entry">
+  <div class="card">
+    <div class="card-title">지출결의서 작성</div>
+    <div class="error-msg" id="entryErr"></div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>결의번호</label>
+        <div class="res-no-box">
+          <input type="number" id="resNo" min="1" placeholder="번호" style="max-width:100px">
+          <span style="font-size:13px;color:#64748b">호</span>
+        </div>
+      </div>
+      <div></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>지출계획일</label>
+        <input type="date" id="planDate">
+      </div>
+      <div class="form-group">
+        <label>지출일자</label>
+        <input type="date" id="payDate">
+      </div>
+    </div>
+    <div class="card-title" style="margin-top:4px">지출내역</div>
+    <div style="overflow-x:auto">
+      <table class="items-table" id="itemsTable">
+        <thead>
+          <tr>
+            <th>번호</th>
+            <th style="min-width:100px">비목</th>
+            <th style="min-width:140px">지출목적</th>
+            <th style="min-width:120px">수령인</th>
+            <th style="min-width:140px">계좌번호</th>
+            <th style="min-width:100px">금액(원)</th>
+            <th style="min-width:100px">비고</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="itemsBody"></tbody>
+      </table>
+    </div>
+    <button class="btn btn-secondary" style="margin-top:10px;font-size:13px" onclick="addItemRow()">+ 행 추가</button>
+    <div class="form-group" style="margin-top:16px">
+      <label>첨부파일 (이미지)</label>
+      <input type="file" id="attachInput" accept="image/*" multiple style="border:none;padding:0;background:none;cursor:pointer">
+      <div class="attach-preview" id="attachPreview"></div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="saveResolution()">💾 저장</button>
+      <button class="btn btn-success" onclick="printResolution()">🖨️ 인쇄</button>
+      <button class="btn btn-secondary" onclick="newResolution()">➕ 새 결의서</button>
+    </div>
+  </div>
+</div>
+
+<!-- 목록 tab -->
+<div class="tab-panel" id="tab-list">
+  <div class="card">
+    <div class="card-title">지출결의서 목록</div>
+    <div id="listContent">
+      <div class="spinner-wrap"><span class="spinner"></span>불러오는 중...</div>
+    </div>
+  </div>
+</div>
+
+<!-- 집행현황 tab -->
+<div class="tab-panel" id="tab-status">
+  <div class="card">
+    <div class="card-title">예산 집행현황</div>
+    <div id="statusContent">
+      <div class="spinner-wrap"><span class="spinner"></span>불러오는 중...</div>
+    </div>
+  </div>
+</div>
+
+<!-- 설정 tab -->
+<div class="tab-panel" id="tab-settings">
+  <div class="card">
+    <div class="card-title">단체 정보</div>
+    <div id="settingsContent">
+      <div class="spinner-wrap"><span class="spinner"></span>불러오는 중...</div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">서명 이미지 등록</div>
+    <div class="sig-box" id="sigBox">로딩 중...</div>
+    <div style="margin-top:16px;display:flex;flex-wrap:wrap;gap:12px" id="sigUploadRow"></div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="saveSigs()">서명 저장</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">비밀번호 변경</div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>새 비밀번호</label>
+        <input type="password" id="newPass" placeholder="새 비밀번호">
+      </div>
+      <div class="form-group">
+        <label>확인</label>
+        <input type="password" id="newPassConfirm" placeholder="비밀번호 확인">
+      </div>
+    </div>
+    <button class="btn btn-primary" onclick="changePass()">비밀번호 변경</button>
+  </div>
+</div>
+
+<!-- Print area -->
+<div id="printArea">
+  <div class="print-wrap" id="printContent"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const SUPABASE_URL = 'https://qketdwthtklddtwedxtw.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_qAYD9ChzY5E5x14isSpYlQ_5_EFUnvg';
+const { createClient } = supabase;
+const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let orgCode = '', orgProfile = null, resolutions = [], attachments = {};
+let currentResNo = null;
+let pendingAttachments = []; // {name, type, data} not yet saved
+let removedAttachNames = []; // names to delete from DB on save
+
+async function init() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) { location.href = 'index.html'; return; }
+  orgCode = session.user.user_metadata?.org_code || '';
+  if (!orgCode) { showToast('단체 코드가 없습니다. 관리자에게 문의하세요.', true); return; }
+  await loadProfile();
+  await loadResolutions();
+  newResolution();
+  renderList();
+  renderStatus();
+  renderSettings();
+  document.getElementById('attachInput').addEventListener('change', handleAttachInput);
+}
+
+async function loadProfile() {
+  const { data, error } = await sb.from('org_profiles').select('*').eq('org_code', orgCode).single();
+  if (error || !data) return;
+  orgProfile = data;
+  document.getElementById('hdrOrg').textContent = data.org_name || '단체';
+  document.getElementById('hdrProj').textContent = data.proj_name || '';
+}
+
+async function loadResolutions() {
+  const { data } = await sb.from('resolutions').select('*').eq('org_code', orgCode).order('res_no', { ascending: true });
+  resolutions = data || [];
+}
+
+function switchTab(name, btn) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  if (btn) btn.classList.add('active');
+  if (name === 'list') renderList();
+  if (name === 'status') renderStatus();
+  if (name === 'settings') renderSettings();
+}
+
+// ====== Resolution entry ======
+function newResolution() {
+  currentResNo = null;
+  removedAttachNames = [];
+  pendingAttachments = [];
+  const nextNo = resolutions.length ? (Math.max(...resolutions.map(r => parseInt(r.res_no) || 0)) + 1) : 1;
+  document.getElementById('resNo').value = nextNo;
+  document.getElementById('planDate').value = '';
+  document.getElementById('payDate').value = '';
+  document.getElementById('attachPreview').innerHTML = '';
+  document.getElementById('entryErr').style.display = 'none';
+  renderItemRows([{}]);
+}
+
+function renderItemRows(items) {
+  const cats = orgProfile?.budget ? Object.keys(orgProfile.budget) : [];
+  const opts = cats.map(c => `<option value="${c}">${c}</option>`).join('');
+  const tbody = document.getElementById('itemsBody');
+  tbody.innerHTML = '';
+  items.forEach((item, i) => addItemRow(item, i + 1, opts));
+}
+
+function addItemRow(item, idx, opts) {
+  if (!opts) {
+    const cats = orgProfile?.budget ? Object.keys(orgProfile.budget) : [];
+    opts = cats.map(c => `<option value="${c}">${c}</option>`).join('');
+  }
+  const tbody = document.getElementById('itemsBody');
+  const rowIdx = idx || (tbody.querySelectorAll('tr').length + 1);
+  const row = document.createElement('tr');
+  row.innerHTML = `
+    <td class="cen" style="text-align:center;min-width:30px">${rowIdx}</td>
+    <td><select class="item-cat" style="min-width:90px"><option value="">선택</option>${opts}</select></td>
+    <td><input class="item-purpose" type="text" placeholder="목적"></td>
+    <td><input class="item-vendor" type="text" placeholder="수령인"></td>
+    <td><input class="item-account" type="text" placeholder="계좌번호"></td>
+    <td><input class="item-amount" type="number" min="0" placeholder="0" style="text-align:right"></td>
+    <td><input class="item-note" type="text" placeholder="비고"></td>
+    <td><button class="btn btn-danger btn-sm" onclick="removeItemRow(this)">✕</button></td>
+  `;
+  if (item) {
+    if (item.category) row.querySelector('.item-cat').value = item.category;
+    if (item.purpose) row.querySelector('.item-purpose').value = item.purpose;
+    if (item.vendor) row.querySelector('.item-vendor').value = item.vendor;
+    if (item.account) row.querySelector('.item-account').value = item.account;
+    if (item.amount) row.querySelector('.item-amount').value = item.amount;
+    if (item.note) row.querySelector('.item-note').value = item.note;
+  }
+  tbody.appendChild(row);
+  renumberRows();
+}
+
+function removeItemRow(btn) {
+  const tbody = document.getElementById('itemsBody');
+  if (tbody.querySelectorAll('tr').length <= 1) return;
+  btn.closest('tr').remove();
+  renumberRows();
+}
+
+function renumberRows() {
+  document.querySelectorAll('#itemsBody tr').forEach((r, i) => {
+    r.cells[0].textContent = i + 1;
+  });
+}
+
+function getItemRows() {
+  const rows = document.querySelectorAll('#itemsBody tr');
+  return Array.from(rows).map(r => ({
+    category: r.querySelector('.item-cat').value,
+    purpose: r.querySelector('.item-purpose').value,
+    vendor: r.querySelector('.item-vendor').value,
+    account: r.querySelector('.item-account').value,
+    amount: parseInt(r.querySelector('.item-amount').value) || 0,
+    note: r.querySelector('.item-note').value,
+  })).filter(it => it.category || it.purpose || it.amount);
+}
+
+async function handleAttachInput(e) {
+  const files = Array.from(e.target.files);
+  for (const f of files) {
+    const data = await compressImage(f);
+    pendingAttachments.push({ name: f.name, type: f.type, data });
+  }
+  renderAttachPreview();
+  e.target.value = '';
+}
+
+async function compressImage(file) {
+  return new Promise(resolve => {
+    const reader = new FileReader();
+    reader.onload = ev => {
+      const img = new Image();
+      img.onload = () => {
+        const MAX = 1200;
+        let w = img.width, h = img.height;
+        if (w > MAX || h > MAX) {
+          if (w > h) { h = Math.round(h * MAX / w); w = MAX; }
+          else { w = Math.round(w * MAX / h); h = MAX; }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w; canvas.height = h;
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL(file.type === 'image/png' ? 'image/png' : 'image/jpeg', 0.75));
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function renderAttachPreview() {
+  const wrap = document.getElementById('attachPreview');
+  wrap.innerHTML = '';
+  // existing attachments (loaded from DB for current res)
+  const existing = attachments[currentResNo] || [];
+  existing.filter(a => !removedAttachNames.includes(a.file_name)).forEach(a => {
+    const div = document.createElement('div');
+    div.className = 'attach-item';
+    div.innerHTML = `<img src="${a.file_data}" title="${a.file_name}"><button class="attach-remove" onclick="removeExistingAttach('${a.file_name}')">✕</button>`;
+    wrap.appendChild(div);
+  });
+  // pending new attachments
+  pendingAttachments.forEach((a, i) => {
+    const div = document.createElement('div');
+    div.className = 'attach-item';
+    div.innerHTML = `<img src="${a.data}" title="${a.name}"><button class="attach-remove" onclick="removePendingAttach(${i})">✕</button>`;
+    wrap.appendChild(div);
+  });
+}
+
+function removeExistingAttach(name) {
+  removedAttachNames.push(name);
+  renderAttachPreview();
+}
+
+function removePendingAttach(i) {
+  pendingAttachments.splice(i, 1);
+  renderAttachPreview();
+}
+
+async function saveResolution() {
+  const resNo = String(document.getElementById('resNo').value).trim();
+  if (!resNo) { showError('entryErr', '결의번호를 입력하세요.'); return; }
+  const planDate = document.getElementById('planDate').value;
+  const payDate = document.getElementById('payDate').value;
+  const items = getItemRows();
+  if (!items.length) { showError('entryErr', '지출내역을 최소 1건 입력하세요.'); return; }
+
+  const existingAttach = (attachments[currentResNo] || []).filter(a => !removedAttachNames.includes(a.file_name));
+  const allAttachNames = [
+    ...existingAttach.map(a => a.file_name),
+    ...pendingAttachments.map(a => a.name)
+  ];
+
+  const { error } = await sb.from('resolutions').upsert({
+    org_code: orgCode, res_no: resNo,
+    plan_date: planDate, pay_date: payDate,
+    items, attachment_names: allAttachNames,
+    updated_at: new Date().toISOString()
+  }, { onConflict: 'org_code,res_no' });
+
+  if (error) { showError('entryErr', '저장 실패: ' + error.message); return; }
+
+  // delete removed attachments
+  for (const name of removedAttachNames) {
+    await sb.from('attachments').delete().eq('org_code', orgCode).eq('res_no', resNo).eq('file_name', name);
+  }
+  // insert new attachments
+  for (const a of pendingAttachments) {
+    await sb.from('attachments').upsert({
+      org_code: orgCode, res_no: resNo,
+      file_name: a.name, file_type: a.type, file_data: a.data
+    }, { onConflict: 'org_code,res_no,file_name' });
+  }
+
+  currentResNo = resNo;
+  removedAttachNames = [];
+  pendingAttachments = [];
+  await loadResolutions();
+  await loadAttachmentsFor(resNo);
+  renderAttachPreview();
+  showToast('저장되었습니다.');
+  document.getElementById('entryErr').style.display = 'none';
+}
+
+async function loadAttachmentsFor(resNo) {
+  const { data } = await sb.from('attachments').select('*').eq('org_code', orgCode).eq('res_no', resNo);
+  attachments[resNo] = data || [];
+}
+
+async function loadResolutionForEdit(r) {
+  currentResNo = r.res_no;
+  removedAttachNames = [];
+  pendingAttachments = [];
+  document.getElementById('resNo').value = r.res_no;
+  document.getElementById('planDate').value = r.plan_date || '';
+  document.getElementById('payDate').value = r.pay_date || '';
+  renderItemRows(r.items || [{}]);
+  await loadAttachmentsFor(r.res_no);
+  renderAttachPreview();
+  switchTab('entry', document.querySelectorAll('.tab-btn')[0]);
+}
+
+// ====== List ======
+function renderList() {
+  const el = document.getElementById('listContent');
+  if (!resolutions.length) { el.innerHTML = '<div class="empty-state">📄 등록된 지출결의서가 없습니다.</div>'; return; }
+  const rows = resolutions.map(r => {
+    const items = r.items || [];
+    const total = items.reduce((s, it) => s + (parseInt(it.amount) || 0), 0);
+    const summary = items.slice(0, 2).map(it => it.category).filter(Boolean).join(', ') + (items.length > 2 ? ' 외' : '');
+    const aCount = (r.attachment_names || []).length;
+    return `<tr class="clickable" onclick="loadResForEdit('${r.res_no}')">
+      <td>${r.res_no}호</td>
+      <td>${r.plan_date || '-'}</td>
+      <td>${r.pay_date || '-'}</td>
+      <td>${summary || '-'}</td>
+      <td style="text-align:right">${total.toLocaleString()}원</td>
+      <td style="text-align:center">${aCount > 0 ? `<span class="badge badge-blue">${aCount}개</span>` : '-'}</td>
+      <td style="text-align:center"><button class="btn btn-danger btn-sm" onclick="event.stopPropagation();deleteRes('${r.res_no}')">삭제</button></td>
+    </tr>`;
+  }).join('');
+  el.innerHTML = `<div style="overflow-x:auto"><table class="list-table">
+    <thead><tr><th>결의번호</th><th>지출계획일</th><th>지출일자</th><th>지출내역</th><th>합계</th><th>첨부</th><th></th></tr></thead>
+    <tbody>${rows}</tbody>
+  </table></div>`;
+}
+
+async function loadResForEdit(resNo) {
+  const r = resolutions.find(x => x.res_no === resNo);
+  if (r) await loadResolutionForEdit(r);
+}
+
+async function deleteRes(resNo) {
+  if (!confirm(`${resNo}호 결의서를 삭제하시겠습니까?`)) return;
+  await sb.from('attachments').delete().eq('org_code', orgCode).eq('res_no', resNo);
+  await sb.from('resolutions').delete().eq('org_code', orgCode).eq('res_no', resNo);
+  await loadResolutions();
+  renderList();
+  renderStatus();
+  showToast('삭제되었습니다.');
+}
+
+// ====== Status ======
+function renderStatus() {
+  const el = document.getElementById('statusContent');
+  if (!orgProfile) { el.innerHTML = '<div class="empty-state">단체 정보가 없습니다.</div>'; return; }
+  const budget = orgProfile.budget || {};
+  const cats = Object.keys(budget);
+  if (!cats.length) { el.innerHTML = '<div class="empty-state">예산 항목이 없습니다.</div>'; return; }
+
+  const spent = {};
+  cats.forEach(c => spent[c] = 0);
+  resolutions.forEach(r => {
+    (r.items || []).forEach(it => {
+      if (spent[it.category] !== undefined) spent[it.category] += parseInt(it.amount) || 0;
+    });
+  });
+
+  let totalBudget = 0, totalSpent = 0;
+  const rows = cats.map(c => {
+    const b = budget[c] || 0, s = spent[c] || 0, left = b - s;
+    const pct = b > 0 ? Math.min(100, Math.round(s * 100 / b)) : 0;
+    totalBudget += b; totalSpent += s;
+    return `<div class="budget-row">
+      <div class="budget-label"><span>${c}</span><span style="font-weight:700">${pct}%</span></div>
+      <div class="progress-bar"><div class="progress-fill${s > b ? ' over' : ''}" style="width:${pct}%"></div></div>
+      <div class="budget-nums">
+        <span>예산: ${b.toLocaleString()}원</span>
+        <span>집행: ${s.toLocaleString()}원</span>
+        <span style="color:${left < 0 ? '#ef4444' : '#059669'}">잔액: ${left.toLocaleString()}원</span>
+      </div>
+    </div>`;
+  }).join('');
+
+  const totalLeft = totalBudget - totalSpent;
+  const totalPct = totalBudget > 0 ? Math.round(totalSpent * 100 / totalBudget) : 0;
+  el.innerHTML = rows + `
+    <div style="border-top:1px solid #e2e8f0;margin:16px 0 12px"></div>
+    <div class="total-box">
+      <div>
+        <div class="total-box-label">총 집행 현황 (${totalPct}%)</div>
+        <div style="font-size:12px;color:#64748b;margin-top:4px">잔액: ${totalLeft.toLocaleString()}원</div>
+      </div>
+      <div class="total-box-val">${totalSpent.toLocaleString()}원 / ${totalBudget.toLocaleString()}원</div>
+    </div>`;
+}
+
+// ====== Settings ======
+function renderSettings() {
+  const p = orgProfile;
+  if (!p) { document.getElementById('settingsContent').innerHTML = '<div class="empty-state">단체 정보가 없습니다.</div>'; return; }
+  const budget = p.budget || {};
+  const budgetRows = Object.entries(budget).map(([k, v]) => `<div>${k}: <strong>${(v||0).toLocaleString()}원</strong></div>`).join('');
+  document.getElementById('settingsContent').innerHTML = `
+    <div class="settings-grid">
+      <span class="sk">단체명</span><span class="sv">${p.org_name || '-'}</span>
+      <span class="sk">단체코드</span><span class="sv">${p.org_code || '-'}</span>
+      <span class="sk">사업명</span><span class="sv">${p.proj_name || '-'}</span>
+      <span class="sk">사업기간</span><span class="sv">${p.period || '-'}</span>
+      <span class="sk">지원기관</span><span class="sv">${p.agency || '-'}</span>
+      <span class="sk">대표자</span><span class="sv">${p.rep_name || '-'}</span>
+      <span class="sk">담당자</span><span class="sv">${p.manager || '-'}</span>
+      <span class="sk">총예산</span><span class="sv">${(p.total_budget||0).toLocaleString()}원</span>
+      <span class="sk">항목별예산</span><div class="sv">${budgetRows}</div>
+    </div>`;
+
+  renderSigBox();
+}
+
+function renderSigBox() {
+  const p = orgProfile;
+  if (!p) return;
+  const slots = [
+    { key: 'sig_drafter', label: '담당자 서명' },
+    { key: 'sig_approver', label: '대표 서명' },
+    { key: 'sig_seal', label: '직인/도장' },
+  ];
+  const sigBox = document.getElementById('sigBox');
+  sigBox.innerHTML = slots.map(s => {
+    const src = p[s.key] || '';
+    return `<div class="sig-slot">
+      ${src ? `<img src="${src}" id="sigPreview_${s.key}">` : `<div id="sigPreview_${s.key}" style="width:100px;height:52px;border:1px dashed #cbd5e1;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:11px;color:#94a3b8">미등록</div>`}
+      <div>${s.label}</div>
+    </div>`;
+  }).join('');
+
+  const uploadRow = document.getElementById('sigUploadRow');
+  uploadRow.innerHTML = slots.map(s => `
+    <div>
+      <label style="margin-bottom:4px">${s.label} 업로드</label>
+      <input type="file" accept="image/*" id="sigInput_${s.key}" onchange="previewSig('${s.key}',this)" style="font-size:12px;border:none;padding:0;background:none">
+    </div>`).join('');
+}
+
+async function previewSig(key, input) {
+  const f = input.files[0];
+  if (!f) return;
+  const data = await compressImage(f);
+  const el = document.getElementById('sigPreview_' + key);
+  if (el.tagName === 'IMG') el.src = data;
+  else {
+    const img = document.createElement('img');
+    img.src = data;
+    img.id = 'sigPreview_' + key;
+    img.style.maxHeight = '52px';
+    el.parentNode.replaceChild(img, el);
+  }
+  if (!orgProfile._sigPending) orgProfile._sigPending = {};
+  orgProfile._sigPending[key] = data;
+}
+
+async function saveSigs() {
+  if (!orgProfile?._sigPending || !Object.keys(orgProfile._sigPending).length) {
+    showToast('변경된 서명 이미지가 없습니다.');
+    return;
+  }
+  const { error } = await sb.from('org_profiles').update({ ...orgProfile._sigPending, updated_at: new Date().toISOString() })
+    .eq('org_code', orgCode);
+  if (error) { showToast('저장 실패: ' + error.message, true); return; }
+  Object.assign(orgProfile, orgProfile._sigPending);
+  orgProfile._sigPending = {};
+  showToast('서명 이미지가 저장되었습니다.');
+}
+
+async function changePass() {
+  const p1 = document.getElementById('newPass').value;
+  const p2 = document.getElementById('newPassConfirm').value;
+  if (!p1) { showToast('비밀번호를 입력하세요.', true); return; }
+  if (p1 !== p2) { showToast('비밀번호가 일치하지 않습니다.', true); return; }
+  const { error } = await sb.from('org_profiles').update({ settings_password: p1, updated_at: new Date().toISOString() })
+    .eq('org_code', orgCode);
+  if (error) { showToast('변경 실패: ' + error.message, true); return; }
+  document.getElementById('newPass').value = '';
+  document.getElementById('newPassConfirm').value = '';
+  showToast('비밀번호가 변경되었습니다.');
+}
+
+// ====== Print ======
+async function printResolution() {
+  const resNo = String(document.getElementById('resNo').value).trim();
+  if (!resNo) { showError('entryErr', '결의번호를 입력하세요.'); return; }
+  const planDate = document.getElementById('planDate').value;
+  const payDate = document.getElementById('payDate').value;
+  const items = getItemRows();
+  const p = orgProfile || {};
+
+  function fmtDate(s) {
+    if (!s) return '&nbsp;&nbsp;&nbsp;&nbsp;년 &nbsp;&nbsp;월 &nbsp;&nbsp;일';
+    const d = new Date(s);
+    return `${d.getFullYear()}년 ${d.getMonth()+1}월 ${d.getDate()}일`;
+  }
+
+  const total = items.reduce((s, it) => s + (it.amount || 0), 0);
+  const itemRows = items.map((it, i) => `<tr>
+    <td style="text-align:center">${i+1}</td>
+    <td>${it.category||''}</td>
+    <td>${it.purpose||''}</td>
+    <td>${it.vendor||''}</td>
+    <td>${it.account||''}</td>
+    <td style="text-align:right">${(it.amount||0).toLocaleString()}</td>
+    <td>${it.note||''}</td>
+  </tr>`).join('');
+
+  const sigD = p.sig_drafter ? `<img src="${p.sig_drafter}">` : '';
+  const sigA = p.sig_approver ? `<img src="${p.sig_approver}">` : '';
+  const sigS = p.sig_seal ? `<img src="${p.sig_seal}" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);opacity:.8;mix-blend-mode:multiply;max-height:52px;max-width:52px">` : '';
+
+  const dateStr = fmtDate(payDate || planDate);
+
+  // attachments
+  let attachHtml = '';
+  const att = attachments[currentResNo] || [];
+  const pending = pendingAttachments;
+  const allImgs = [...att.filter(a => !removedAttachNames.includes(a.file_name)).map(a => a.file_data), ...pending.map(a => a.data)];
+  if (allImgs.length) {
+    attachHtml = `<div class="print-attach-title">첨부파일</div><div class="print-attach-imgs">${allImgs.map(src => `<img src="${src}">`).join('')}</div>`;
+  }
+
+  document.getElementById('printContent').innerHTML = `
+    <div class="print-header">
+      <div class="print-org">${p.org_name||''}</div>
+      <div class="print-proj">${p.proj_name||''}</div>
+      <div class="print-title">지 출 결 의 서</div>
+      <div style="font-size:13px">결의번호: 제 ${resNo} 호</div>
+    </div>
+    <div class="print-meta">
+      <span>지출계획일: ${fmtDate(planDate)}</span>
+      <span>지출일자: ${fmtDate(payDate)}</span>
+    </div>
+    <table class="print-table">
+      <thead><tr><th>번호</th><th>비목</th><th>지출목적</th><th>수령인</th><th>계좌번호</th><th>금액(원)</th><th>비고</th></tr></thead>
+      <tbody>${itemRows}</tbody>
+      <tfoot><tr><td colspan="5" style="text-align:right;font-weight:700">합 계</td><td style="text-align:right;font-weight:700">${total.toLocaleString()}</td><td></td></tr></tfoot>
+    </table>
+    <div class="print-total">총 지출금액: ${total.toLocaleString()} 원</div>
+    <div class="print-sign-wrap">
+      <div class="print-sign-title">위와 같이 지출 결의하오니 결재하여 주시기 바랍니다.</div>
+      <div style="margin-bottom:10px">${dateStr}</div>
+      <div class="print-sign-row">
+        <div class="print-sign-box">
+          <div class="print-sign-img">${sigD}</div>
+          <div class="print-sign-line">${p.org_name||''} ${p.drafter?.pos||'담당자'} <strong>${p.drafter?.name||p.manager||''}</strong></div>
+        </div>
+        <div class="print-sign-box">
+          <div class="print-sign-img" style="position:relative">${sigA}<span style="position:relative;display:inline-block">(인)${sigS}</span></div>
+          <div class="print-sign-line">${p.approver?.pos||'대표'} <strong>${p.rep_name||''}</strong></div>
+        </div>
+      </div>
+    </div>
+    ${attachHtml}`;
+
+  document.getElementById('printArea').style.display = 'block';
+  window.print();
+  setTimeout(() => { document.getElementById('printArea').style.display = 'none'; }, 500);
+}
+
+// ====== Auth ======
+async function doLogout() {
+  await sb.auth.signOut();
+  location.href = 'index.html';
+}
+
+// ====== Utils ======
+function showToast(msg, isErr) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.background = isErr ? '#dc2626' : '#1a3a5c';
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2800);
+}
+
+function showError(id, msg) {
+  const el = document.getElementById(id);
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+
+init();
+</script>
+</body>
+</html>

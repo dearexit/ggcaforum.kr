@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>보조금 예산집행 시스템</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Noto Sans KR',sans-serif;background:#f0f4f8;min-height:100vh;display:flex;align-items:center;justify-content:center}
+.card{background:#fff;border-radius:12px;box-shadow:0 4px 24px rgba(0,0,0,.1);padding:40px 36px;width:100%;max-width:400px}
+.logo{text-align:center;margin-bottom:28px}
+.logo-title{font-size:20px;font-weight:700;color:#1a3a5c;margin-top:8px}
+.logo-sub{font-size:13px;color:#666;margin-top:4px}
+label{display:block;font-size:13px;font-weight:600;color:#444;margin-bottom:6px}
+input{width:100%;border:1.5px solid #dde2e8;border-radius:8px;padding:11px 14px;font-size:15px;outline:none;transition:border-color .2s}
+input:focus{border-color:#2563eb}
+.field{margin-bottom:18px}
+button.submit{width:100%;background:#2563eb;color:#fff;border:none;border-radius:8px;padding:13px;font-size:15px;font-weight:700;cursor:pointer;transition:background .2s;margin-top:4px}
+button.submit:hover{background:#1d4ed8}
+button.submit:disabled{background:#93c5fd;cursor:not-allowed}
+.error{background:#fef2f2;color:#dc2626;border:1px solid #fecaca;border-radius:8px;padding:11px 14px;font-size:13px;margin-bottom:16px;display:none}
+.spinner{display:inline-block;width:16px;height:16px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .8s linear infinite;vertical-align:middle;margin-right:6px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.footer{text-align:center;font-size:12px;color:#999;margin-top:24px}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="logo">
+    <div style="font-size:32px">📊</div>
+    <div class="logo-title">보조금 예산집행 시스템</div>
+    <div class="logo-sub">안양시공익활동지원센터</div>
+  </div>
+  <div class="error" id="errMsg"></div>
+  <div class="field">
+    <label for="email">이메일</label>
+    <input type="email" id="email" placeholder="이메일 주소 입력" autocomplete="username">
+  </div>
+  <div class="field">
+    <label for="pass">비밀번호</label>
+    <input type="password" id="pass" placeholder="비밀번호 입력" autocomplete="current-password">
+  </div>
+  <button class="submit" id="loginBtn" onclick="doLogin()">로그인</button>
+  <div class="footer">문의: 안양시공익활동지원센터</div>
+</div>
+<script>
+const SUPABASE_URL = 'https://qketdwthtklddtwedxtw.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_qAYD9ChzY5E5x14isSpYlQ_5_EFUnvg';
+const { createClient } = supabase;
+const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+(async () => {
+  const { data: { session } } = await sb.auth.getSession();
+  if (session) redirect(session.user);
+})();
+
+function redirect(user) {
+  const role = user.user_metadata?.role;
+  if (role === 'admin') location.href = 'admin.html';
+  else location.href = 'org.html';
+}
+
+async function doLogin() {
+  const email = document.getElementById('email').value.trim();
+  const pass = document.getElementById('pass').value;
+  const btn = document.getElementById('loginBtn');
+  const err = document.getElementById('errMsg');
+  err.style.display = 'none';
+  if (!email || !pass) { showErr('이메일과 비밀번호를 입력하세요.'); return; }
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>로그인 중...';
+  const { data, error } = await sb.auth.signInWithPassword({ email, password: pass });
+  if (error) {
+    showErr('이메일 또는 비밀번호가 올바르지 않습니다.');
+    btn.disabled = false;
+    btn.textContent = '로그인';
+    return;
+  }
+  redirect(data.user);
+}
+
+function showErr(msg) {
+  const el = document.getElementById('errMsg');
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+
+document.getElementById('pass').addEventListener('keydown', e => {
+  if (e.key === 'Enter') doLogin();
+});
+</script>
+</body>
+</html>

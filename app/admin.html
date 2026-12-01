@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>관리자 대시보드 - 안양시공익활동지원센터</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Noto Sans KR',sans-serif;background:#f0f4f8;min-height:100vh;font-size:14px}
+header{background:#1a3a5c;color:#fff;padding:0 24px;display:flex;align-items:center;justify-content:space-between;height:52px}
+header h1{font-size:17px;font-weight:700;letter-spacing:-0.3px}
+header .user-info{display:flex;align-items:center;gap:12px;font-size:13px}
+.btn-logout{background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:6px;padding:5px 13px;cursor:pointer;font-size:13px}
+.btn-logout:hover{background:rgba(255,255,255,.28)}
+.tabs{background:#fff;border-bottom:2px solid #e2e8f0;display:flex;padding:0 24px;gap:4px}
+.tab-btn{padding:12px 20px;border:none;background:none;cursor:pointer;font-size:14px;color:#64748b;font-weight:600;border-bottom:3px solid transparent;margin-bottom:-2px;transition:all .15s}
+.tab-btn.active{color:#1a3a5c;border-bottom-color:#2563eb}
+.tab-btn:hover:not(.active){color:#1a3a5c;background:#f8fafc}
+.tab-panel{display:none;padding:24px}
+.tab-panel.active{display:block}
+.card{background:#fff;border-radius:10px;box-shadow:0 1px 6px rgba(0,0,0,.08);padding:20px;margin-bottom:16px}
+.card-title{font-size:15px;font-weight:700;color:#1a3a5c;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{background:#f1f5f9;color:#374151;font-weight:600;padding:9px 10px;text-align:left;border:1px solid #e2e8f0;white-space:nowrap}
+td{padding:9px 10px;border:1px solid #e2e8f0;vertical-align:middle}
+tr:hover td{background:#f8fafc}
+.btn{display:inline-flex;align-items:center;gap:5px;padding:6px 12px;border-radius:6px;border:none;cursor:pointer;font-size:13px;font-weight:600;transition:all .15s}
+.btn-primary{background:#2563eb;color:#fff}.btn-primary:hover{background:#1d4ed8}
+.btn-success{background:#059669;color:#fff}.btn-success:hover{background:#047857}
+.btn-danger{background:#dc2626;color:#fff}.btn-danger:hover{background:#b91c1c}
+.btn-outline{background:#fff;color:#374151;border:1.5px solid #d1d5db}.btn-outline:hover{background:#f9fafb}
+.btn-sm{padding:4px 9px;font-size:12px}
+.badge{display:inline-block;padding:2px 8px;border-radius:12px;font-size:11px;font-weight:600}
+.badge-blue{background:#dbeafe;color:#1d4ed8}
+.badge-green{background:#d1fae5;color:#065f46}
+.badge-gray{background:#f1f5f9;color:#475569}
+.progress-bar{height:8px;background:#e2e8f0;border-radius:4px;overflow:hidden}
+.progress-fill{height:100%;border-radius:4px;transition:width .3s;background:#2563eb}
+.progress-fill.warning{background:#f59e0b}
+.progress-fill.danger{background:#ef4444}
+/* Modal */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:100;display:none;align-items:flex-start;justify-content:center;padding:20px;overflow-y:auto}
+.modal-overlay.open{display:flex}
+.modal{background:#fff;border-radius:12px;width:100%;max-width:900px;box-shadow:0 20px 60px rgba(0,0,0,.2);margin:auto}
+.modal-header{padding:18px 20px;border-bottom:1px solid #e2e8f0;display:flex;align-items:center;justify-content:space-between}
+.modal-header h2{font-size:16px;font-weight:700;color:#1a3a5c}
+.modal-close{background:none;border:none;font-size:20px;cursor:pointer;color:#94a3b8;line-height:1}
+.modal-close:hover{color:#1a3a5c}
+.modal-body{padding:20px;max-height:75vh;overflow-y:auto}
+/* Form */
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.form-grid.cols3{grid-template-columns:1fr 1fr 1fr}
+.field{display:flex;flex-direction:column;gap:4px}
+.field label{font-size:12px;font-weight:600;color:#475569}
+.field input,.field select,.field textarea{border:1.5px solid #d1d5db;border-radius:7px;padding:8px 10px;font-size:13px;outline:none;font-family:inherit}
+.field input:focus,.field select:focus{border-color:#2563eb}
+.full-col{grid-column:1/-1}
+.budget-row{display:grid;grid-template-columns:1fr 120px 32px;gap:6px;margin-bottom:6px;align-items:center}
+/* Resolution detail */
+.res-card{border:1px solid #e2e8f0;border-radius:8px;margin-bottom:10px}
+.res-card-header{padding:10px 14px;background:#f8fafc;cursor:pointer;display:flex;align-items:center;justify-content:space-between;border-radius:8px}
+.res-card-header:hover{background:#f1f5f9}
+.res-card-body{padding:14px;display:none}
+.res-card-body.open{display:block}
+.items-table th{font-size:12px;padding:6px 8px}
+.items-table td{font-size:12px;padding:6px 8px}
+/* Print */
+@media print{
+  header,nav,.tabs,.no-print,button,.modal-overlay{display:none!important}
+  body{background:#fff}
+  .print-area{display:block!important}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+.print-area{display:none}
+/* Alert */
+.alert{padding:11px 14px;border-radius:8px;font-size:13px;margin-bottom:14px}
+.alert-success{background:#d1fae5;color:#065f46;border:1px solid #a7f3d0}
+.alert-error{background:#fee2e2;color:#991b1b;border:1px solid #fecaca}
+.spinner{display:inline-block;width:14px;height:14px;border:2px solid rgba(0,0,0,.15);border-top-color:#2563eb;border-radius:50%;animation:spin .7s linear infinite;vertical-align:middle}
+@keyframes spin{to{transform:rotate(360deg)}}
+.empty{text-align:center;color:#94a3b8;padding:32px;font-size:14px}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>📊 안양시공익활동지원센터 관리자</h1>
+  <div class="user-info">
+    <span id="adminEmail"></span>
+    <button class="btn-logout" onclick="doLogout()">로그아웃</button>
+  </div>
+</header>
+
+<div class="tabs">
+  <button class="tab-btn active" onclick="switchTab('orgs',this)">단체목록</button>
+  <button class="tab-btn" onclick="switchTab('summary',this)">집행현황</button>
+  <button class="tab-btn" onclick="switchTab('users',this)">사용자관리</button>
+</div>
+
+<!-- 단체목록 -->
+<div id="tab-orgs" class="tab-panel active">
+  <div class="card">
+    <div class="card-title">
+      단체 목록
+      <button class="btn btn-primary btn-sm" onclick="openOrgForm(null)">+ 단체 등록</button>
+    </div>
+    <div id="orgsTableWrap"><div class="empty"><span class="spinner"></span> 로딩 중...</div></div>
+  </div>
+</div>
+
+<!-- 집행현황 -->
+<div id="tab-summary" class="tab-panel">
+  <div class="card">
+    <div class="card-title">전체 집행현황</div>
+    <div id="summaryWrap"><div class="empty"><span class="spinner"></span> 로딩 중...</div></div>
+  </div>
+</div>
+
+<!-- 사용자관리 -->
+<div id="tab-users" class="tab-panel">
+  <div class="card">
+    <div class="card-title">새 사용자 등록</div>
+    <p style="font-size:13px;color:#64748b;margin-bottom:16px">단체 담당자 또는 추가 관리자 계정을 생성합니다.</p>
+    <div id="userAlert"></div>
+    <div class="form-grid">
+      <div class="field"><label>이메일</label><input id="u_email" type="email" placeholder="user@example.com"></div>
+      <div class="field"><label>비밀번호 (8자 이상)</label><input id="u_pass" type="password" placeholder="초기 비밀번호"></div>
+      <div class="field"><label>단체코드</label><input id="u_orgcode" placeholder="예: AYP07"></div>
+      <div class="field"><label>역할</label>
+        <select id="u_role">
+          <option value="org">단체 (org)</option>
+          <option value="admin">관리자 (admin)</option>
+        </select>
+      </div>
+    </div>
+    <button class="btn btn-primary" style="margin-top:14px" onclick="createUser()">사용자 생성</button>
+  </div>
+  <div class="card">
+    <div class="card-title">등록된 단체 목록 (참고)</div>
+    <div id="orgRefList"><div class="empty">-</div></div>
+  </div>
+</div>
+
+<!-- 단체 상세 모달 -->
+<div class="modal-overlay" id="orgModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="modalTitle">단체 상세</h2>
+      <button class="modal-close" onclick="closeModal('orgModal')">×</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+
+<!-- 단체 프로필 등록/수정 모달 -->
+<div class="modal-overlay" id="orgFormModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="orgFormTitle">단체 등록</h2>
+      <button class="modal-close" onclick="closeModal('orgFormModal')">×</button>
+    </div>
+    <div class="modal-body" id="orgFormBody">
+      <div id="orgFormAlert"></div>
+      <div class="form-grid">
+        <div class="field"><label>단체코드 *</label><input id="f_orgCode" placeholder="예: AYP07"></div>
+        <div class="field"><label>단체명 *</label><input id="f_orgName" placeholder="단체명"></div>
+        <div class="field full-col"><label>사업명</label><input id="f_projName" placeholder="사업명"></div>
+        <div class="field"><label>사업기간</label><input id="f_period" placeholder="2026. 6. ~ 2026. 11."></div>
+        <div class="field"><label>지원기관</label><input id="f_agency" value="안양시공익활동지원센터"></div>
+        <div class="field"><label>대표자명</label><input id="f_repName" placeholder="대표자명"></div>
+        <div class="field"><label>담당자명</label><input id="f_manager" placeholder="담당자명"></div>
+        <div class="field"><label>총예산 (원)</label><input id="f_totalBudget" type="number" placeholder="0"></div>
+      </div>
+      <div style="margin-top:16px">
+        <div style="font-size:13px;font-weight:600;color:#374151;margin-bottom:8px">항목별 예산 <button class="btn btn-outline btn-sm" onclick="addBudgetRow()">+ 추가</button></div>
+        <div id="budgetRows"></div>
+      </div>
+      <div style="margin-top:16px;display:flex;gap:10px;justify-content:flex-end">
+        <button class="btn btn-outline" onclick="closeModal('orgFormModal')">취소</button>
+        <button class="btn btn-primary" onclick="saveOrgProfile()">저장</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 지출결의서 인쇄 영역 -->
+<div class="print-area" id="printArea"></div>
+
+<script>
+const SUPABASE_URL = 'https://qketdwthtklddtwedxtw.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_qAYD9ChzY5E5x14isSpYlQ_5_EFUnvg';
+const { createClient } = supabase;
+const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let allOrgs = [];
+let allResolutions = [];
+let editingOrgCode = null;
+
+// ── Init ──────────────────────────────────────────────
+(async () => {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) { location.href = 'index.html'; return; }
+  const role = session.user.user_metadata?.role;
+  if (role !== 'admin') { location.href = 'index.html'; return; }
+  document.getElementById('adminEmail').textContent = session.user.email;
+  await loadAll();
+})();
+
+async function loadAll() {
+  const [{ data: orgs }, { data: resols }] = await Promise.all([
+    sb.from('org_profiles').select('*').order('org_code'),
+    sb.from('resolutions').select('org_code,res_no,plan_date,pay_date,items,attachment_names,created_at').order('org_code')
+  ]);
+  allOrgs = orgs || [];
+  allResolutions = resols || [];
+  renderOrgsTable();
+  renderSummary();
+  renderOrgRefList();
+}
+
+// ── Tabs ──────────────────────────────────────────────
+function switchTab(name, btn) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  btn.classList.add('active');
+}
+
+// ── 단체목록 ──────────────────────────────────────────
+function renderOrgsTable() {
+  const wrap = document.getElementById('orgsTableWrap');
+  if (!allOrgs.length) { wrap.innerHTML = '<div class="empty">등록된 단체가 없습니다.</div>'; return; }
+  const rows = allOrgs.map(org => {
+    const resols = allResolutions.filter(r => r.org_code === org.org_code);
+    const spent = resols.reduce((s, r) => s + (r.items||[]).reduce((a, it) => a + (it.amount||0), 0), 0);
+    const pct = org.total_budget > 0 ? Math.round(spent / org.total_budget * 100) : 0;
+    const cls = pct >= 90 ? 'danger' : pct >= 70 ? 'warning' : '';
+    return `<tr>
+      <td><span class="badge badge-blue">${esc(org.org_code)}</span></td>
+      <td><b>${esc(org.org_name)}</b></td>
+      <td style="max-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(org.proj_name||'')}</td>
+      <td style="text-align:right">${(org.total_budget||0).toLocaleString()}원</td>
+      <td style="text-align:center">${resols.length}건</td>
+      <td style="text-align:right">${spent.toLocaleString()}원</td>
+      <td style="min-width:120px">
+        <div style="display:flex;align-items:center;gap:6px">
+          <div class="progress-bar" style="flex:1"><div class="progress-fill ${cls}" style="width:${Math.min(pct,100)}%"></div></div>
+          <span style="font-size:12px;white-space:nowrap">${pct}%</span>
+        </div>
+      </td>
+      <td>
+        <div style="display:flex;gap:5px;flex-wrap:wrap">
+          <button class="btn btn-outline btn-sm" onclick="openOrgDetail('${esc(org.org_code)}')">📋 상세</button>
+          <button class="btn btn-outline btn-sm" onclick="openOrgForm('${esc(org.org_code)}')">✏️ 수정</button>
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+  wrap.innerHTML = `<table>
+    <thead><tr><th>코드</th><th>단체명</th><th>사업명</th><th>총예산</th><th>결의</th><th>집행액</th><th>집행률</th><th>관리</th></tr></thead>
+    <tbody>${rows}</tbody>
+  </table>`;
+}
+
+// ── 단체 상세 모달 ─────────────────────────────────────
+async function openOrgDetail(orgCode) {
+  const org = allOrgs.find(o => o.org_code === orgCode);
+  if (!org) return;
+  document.getElementById('modalTitle').textContent = `${org.org_name} - 지출결의서 목록`;
+  const body = document.getElementById('modalBody');
+  body.innerHTML = '<div class="empty"><span class="spinner"></span> 로딩 중...</div>';
+  document.getElementById('orgModal').classList.add('open');
+
+  const resols = allResolutions.filter(r => r.org_code === orgCode)
+    .sort((a,b) => parseInt(a.res_no)-parseInt(b.res_no));
+
+  if (!resols.length) {
+    body.innerHTML = '<div class="empty">등록된 지출결의서가 없습니다.</div>';
+    return;
+  }
+
+  const cards = resols.map(r => {
+    const total = (r.items||[]).reduce((s,it) => s+(it.amount||0), 0);
+    const pDate = formatDate(r.plan_date);
+    const yDate = formatDate(r.pay_date);
+    const attCnt = (r.attachment_names||[]).length;
+    const itemRows = (r.items||[]).map((it,i) => `
+      <tr>
+        <td style="text-align:center">${i+1}</td>
+        <td>${esc(it.category||'')}</td>
+        <td>${esc(it.purpose||'')}</td>
+        <td>${esc(it.vendor||'')}</td>
+        <td>${esc(it.account||'')}</td>
+        <td style="text-align:right">${(it.amount||0).toLocaleString()}원</td>
+        <td>${esc(it.note||'')}</td>
+      </tr>`).join('');
+    return `<div class="res-card">
+      <div class="res-card-header" onclick="toggleResCard(this)">
+        <div style="display:flex;align-items:center;gap:10px">
+          <span class="badge badge-blue">${r.res_no}호</span>
+          <span>계획일: ${pDate}</span>
+          <span>지출일: ${yDate}</span>
+          <span style="font-weight:600;color:#2563eb">${total.toLocaleString()}원</span>
+          ${attCnt>0?`<span class="badge badge-gray">📎 ${attCnt}</span>`:''}
+        </div>
+        <div style="display:flex;gap:6px">
+          <button class="btn btn-success btn-sm no-print" onclick="event.stopPropagation();printResolution('${esc(orgCode)}','${esc(r.res_no)}')">🖨️ 인쇄</button>
+          <span style="color:#94a3b8">▼</span>
+        </div>
+      </div>
+      <div class="res-card-body">
+        <table class="items-table">
+          <thead><tr><th>번호</th><th>비목</th><th>지출목적</th><th>수령인</th><th>계좌번호</th><th>금액</th><th>비고</th></tr></thead>
+          <tbody>${itemRows}<tr style="background:#f8fafc;font-weight:700"><td colspan="5" style="text-align:right">합계</td><td style="text-align:right">${total.toLocaleString()}원</td><td></td></tr></tbody>
+        </table>
+        ${attCnt>0?`<div style="margin-top:10px;font-size:12px;color:#64748b">📎 첨부: ${(r.attachment_names||[]).map(n=>`<span style="margin-right:6px">${esc(n)}</span>`).join('')}</div>`:''}
+      </div>
+    </div>`;
+  }).join('');
+
+  const totalSpent = resols.reduce((s,r)=>s+(r.items||[]).reduce((a,it)=>a+(it.amount||0),0),0);
+  body.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;padding:10px 14px;background:#f8fafc;border-radius:8px">
+      <div><b>${esc(org.org_name)}</b> · ${esc(org.proj_name||'')} · ${esc(org.period||'')}</div>
+      <div>총 집행: <b style="color:#2563eb">${totalSpent.toLocaleString()}원</b> / ${(org.total_budget||0).toLocaleString()}원</div>
+    </div>
+    ${cards}`;
+}
+
+function toggleResCard(el) {
+  const body = el.nextElementSibling;
+  body.classList.toggle('open');
+}
+
+// ── 집행현황 ───────────────────────────────────────────
+function renderSummary() {
+  const wrap = document.getElementById('summaryWrap');
+  if (!allOrgs.length) { wrap.innerHTML = '<div class="empty">데이터 없음</div>'; return; }
+
+  const rows = allOrgs.map(org => {
+    const resols = allResolutions.filter(r => r.org_code === org.org_code);
+    const budget = org.budget || {};
+    const cats = Object.keys(budget);
+    if (!cats.length) {
+      const spent = resols.reduce((s,r)=>s+(r.items||[]).reduce((a,it)=>a+(it.amount||0),0),0);
+      const pct = org.total_budget > 0 ? Math.round(spent/org.total_budget*100) : 0;
+      return `<tr><td rowspan="1"><b>${esc(org.org_name)}</b><br><small>${esc(org.org_code)}</small></td>
+        <td>전체</td>
+        <td style="text-align:right">${(org.total_budget||0).toLocaleString()}원</td>
+        <td style="text-align:right">${spent.toLocaleString()}원</td>
+        <td style="text-align:right">${((org.total_budget||0)-spent).toLocaleString()}원</td>
+        <td>${buildPct(pct)}</td></tr>`;
+    }
+    return cats.map((cat, i) => {
+      const catBudget = budget[cat] || 0;
+      const catSpent = resols.reduce((s,r)=>s+(r.items||[]).filter(it=>it.category===cat).reduce((a,it)=>a+(it.amount||0),0),0);
+      const pct = catBudget > 0 ? Math.round(catSpent/catBudget*100) : 0;
+      const orgCell = i===0 ? `<td rowspan="${cats.length}" style="vertical-align:middle"><b>${esc(org.org_name)}</b><br><small>${esc(org.org_code)}</small></td>` : '';
+      return `<tr>${orgCell}<td>${esc(cat)}</td>
+        <td style="text-align:right">${catBudget.toLocaleString()}원</td>
+        <td style="text-align:right">${catSpent.toLocaleString()}원</td>
+        <td style="text-align:right">${(catBudget-catSpent).toLocaleString()}원</td>
+        <td>${buildPct(pct)}</td></tr>`;
+    }).join('');
+  }).join('');
+
+  const grandBudget = allOrgs.reduce((s,o)=>s+(o.total_budget||0),0);
+  const grandSpent = allResolutions.reduce((s,r)=>s+(r.items||[]).reduce((a,it)=>a+(it.amount||0),0),0);
+  const grandPct = grandBudget > 0 ? Math.round(grandSpent/grandBudget*100) : 0;
+
+  wrap.innerHTML = `<table>
+    <thead><tr><th>단체명</th><th>비목</th><th>예산액</th><th>집행액</th><th>잔액</th><th>집행률</th></tr></thead>
+    <tbody>${rows}
+    <tr style="background:#1a3a5c;color:#fff;font-weight:700">
+      <td colspan="2">합계</td>
+      <td style="text-align:right">${grandBudget.toLocaleString()}원</td>
+      <td style="text-align:right">${grandSpent.toLocaleString()}원</td>
+      <td style="text-align:right">${(grandBudget-grandSpent).toLocaleString()}원</td>
+      <td>${buildPct(grandPct, true)}</td>
+    </tr>
+    </tbody>
+  </table>`;
+}
+
+function buildPct(pct, light=false) {
+  const cls = pct >= 90 ? 'danger' : pct >= 70 ? 'warning' : '';
+  return `<div style="display:flex;align-items:center;gap:6px">
+    <div class="progress-bar" style="flex:1;min-width:80px"><div class="progress-fill ${cls}" style="width:${Math.min(pct,100)}%"></div></div>
+    <span style="font-size:12px;min-width:30px;${light?'color:#fff':''}">${pct}%</span>
+  </div>`;
+}
+
+// ── 단체 프로필 등록/수정 ──────────────────────────────
+function openOrgForm(orgCode) {
+  editingOrgCode = orgCode;
+  document.getElementById('orgFormTitle').textContent = orgCode ? '단체 수정' : '단체 등록';
+  document.getElementById('orgFormAlert').innerHTML = '';
+  if (orgCode) {
+    const org = allOrgs.find(o => o.org_code === orgCode);
+    if (org) {
+      document.getElementById('f_orgCode').value = org.org_code;
+      document.getElementById('f_orgCode').disabled = true;
+      document.getElementById('f_orgName').value = org.org_name || '';
+      document.getElementById('f_projName').value = org.proj_name || '';
+      document.getElementById('f_period').value = org.period || '';
+      document.getElementById('f_agency').value = org.agency || '안양시공익활동지원센터';
+      document.getElementById('f_repName').value = org.rep_name || '';
+      document.getElementById('f_manager').value = org.manager || '';
+      document.getElementById('f_totalBudget').value = org.total_budget || 0;
+      renderBudgetRows(org.budget || {});
+    }
+  } else {
+    document.getElementById('f_orgCode').value = '';
+    document.getElementById('f_orgCode').disabled = false;
+    document.getElementById('f_orgName').value = '';
+    document.getElementById('f_projName').value = '';
+    document.getElementById('f_period').value = '';
+    document.getElementById('f_agency').value = '안양시공익활동지원센터';
+    document.getElementById('f_repName').value = '';
+    document.getElementById('f_manager').value = '';
+    document.getElementById('f_totalBudget').value = '';
+    renderBudgetRows({});
+  }
+  document.getElementById('orgFormModal').classList.add('open');
+}
+
+function renderBudgetRows(budget) {
+  const container = document.getElementById('budgetRows');
+  container.innerHTML = '';
+  Object.entries(budget).forEach(([cat, amt]) => addBudgetRow(cat, amt));
+}
+
+function addBudgetRow(cat='', amt='') {
+  const container = document.getElementById('budgetRows');
+  const div = document.createElement('div');
+  div.className = 'budget-row';
+  div.innerHTML = `<input class="budget-cat" placeholder="비목명 (예: 강사비)" value="${esc(String(cat))}">
+    <input class="budget-amt" type="number" placeholder="금액" value="${amt}" style="border:1.5px solid #d1d5db;border-radius:7px;padding:7px 9px;font-size:13px;outline:none">
+    <button onclick="this.closest('.budget-row').remove()" style="background:#fee2e2;color:#dc2626;border:none;border-radius:6px;cursor:pointer;font-size:16px;line-height:1;padding:4px 8px">×</button>`;
+  container.appendChild(div);
+}
+
+async function saveOrgProfile() {
+  const orgCode = (document.getElementById('f_orgCode').value || '').trim();
+  const orgName = (document.getElementById('f_orgName').value || '').trim();
+  if (!orgCode || !orgName) { showFormAlert('단체코드와 단체명은 필수입니다.', 'error'); return; }
+
+  const budget = {};
+  document.querySelectorAll('.budget-row').forEach(row => {
+    const cat = row.querySelector('.budget-cat').value.trim();
+    const amt = parseInt(row.querySelector('.budget-amt').value) || 0;
+    if (cat) budget[cat] = amt;
+  });
+
+  const data = {
+    org_code: orgCode,
+    org_name: orgName,
+    proj_name: document.getElementById('f_projName').value.trim(),
+    period: document.getElementById('f_period').value.trim(),
+    agency: document.getElementById('f_agency').value.trim() || '안양시공익활동지원센터',
+    rep_name: document.getElementById('f_repName').value.trim(),
+    manager: document.getElementById('f_manager').value.trim(),
+    total_budget: parseInt(document.getElementById('f_totalBudget').value) || 0,
+    budget,
+    drafter: { pos: '담당자', name: document.getElementById('f_manager').value.trim() },
+    approver: { pos: '대표', name: document.getElementById('f_repName').value.trim() },
+    reviewer: { pos: '', name: '' }
+  };
+
+  const { error } = await sb.from('org_profiles').upsert(data, { onConflict: 'org_code' });
+  if (error) { showFormAlert('저장 실패: ' + error.message, 'error'); return; }
+  showFormAlert('저장되었습니다.', 'success');
+  await loadAll();
+  setTimeout(() => closeModal('orgFormModal'), 1200);
+}
+
+function showFormAlert(msg, type) {
+  document.getElementById('orgFormAlert').innerHTML = `<div class="alert alert-${type}">${msg}</div>`;
+}
+
+// ── 사용자관리 ─────────────────────────────────────────
+function renderOrgRefList() {
+  const el = document.getElementById('orgRefList');
+  if (!allOrgs.length) { el.innerHTML = '<div class="empty">등록된 단체 없음</div>'; return; }
+  el.innerHTML = `<table>
+    <thead><tr><th>단체코드</th><th>단체명</th><th>담당자</th></tr></thead>
+    <tbody>${allOrgs.map(o=>`<tr>
+      <td><span class="badge badge-blue">${esc(o.org_code)}</span></td>
+      <td>${esc(o.org_name)}</td>
+      <td>${esc(o.manager||'')}</td>
+    </tr>`).join('')}</tbody>
+  </table>`;
+}
+
+async function createUser() {
+  const email = document.getElementById('u_email').value.trim();
+  const pass = document.getElementById('u_pass').value;
+  const orgCode = document.getElementById('u_orgcode').value.trim();
+  const role = document.getElementById('u_role').value;
+  const alertEl = document.getElementById('userAlert');
+  alertEl.innerHTML = '';
+
+  if (!email || !pass || !orgCode) {
+    alertEl.innerHTML = '<div class="alert alert-error">이메일, 비밀번호, 단체코드를 모두 입력하세요.</div>';
+    return;
+  }
+  if (pass.length < 8) {
+    alertEl.innerHTML = '<div class="alert alert-error">비밀번호는 8자 이상이어야 합니다.</div>';
+    return;
+  }
+
+  const { data, error } = await sb.auth.signUp({
+    email,
+    password: pass,
+    options: { data: { org_code: orgCode, role } }
+  });
+
+  if (error) {
+    alertEl.innerHTML = `<div class="alert alert-error">생성 실패: ${error.message}</div>`;
+    return;
+  }
+
+  alertEl.innerHTML = `<div class="alert alert-success">
+    사용자가 생성되었습니다. (${email})<br>
+    <small>Supabase 대시보드 → Authentication → Users에서 "Confirm" 처리 또는 이메일 확인이 필요할 수 있습니다.</small>
+  </div>`;
+  document.getElementById('u_email').value = '';
+  document.getElementById('u_pass').value = '';
+  document.getElementById('u_orgcode').value = '';
+}
+
+// ── 인쇄 ──────────────────────────────────────────────
+async function printResolution(orgCode, resNo) {
+  const org = allOrgs.find(o => o.org_code === orgCode);
+  const res = allResolutions.find(r => r.org_code === orgCode && r.res_no === resNo);
+  if (!org || !res) return;
+
+  let attachHtml = '';
+  if ((res.attachment_names||[]).length > 0) {
+    const { data: atts } = await sb.from('attachments')
+      .select('file_name,file_data').eq('org_code', orgCode).eq('res_no', resNo);
+    if (atts && atts.length) {
+      attachHtml = `<div style="page-break-before:always">
+        <h3 style="margin-bottom:12px">첨부 파일</h3>
+        ${atts.map(a=>`<div style="margin-bottom:16px"><p style="font-size:12px;color:#666;margin-bottom:4px">${esc(a.file_name)}</p>
+          <img src="${a.file_data}" style="max-width:100%;max-height:600px;object-fit:contain;border:1px solid #ddd"></div>`).join('')}
+      </div>`;
+    }
+  }
+
+  const items = res.items || [];
+  const total = items.reduce((s,it)=>s+(it.amount||0),0);
+  const pDate = formatDate(res.plan_date);
+  const yDate = formatDate(res.pay_date);
+  const sigDate = res.pay_date || res.plan_date || '';
+  const sigDateStr = sigDate ? (() => {
+    const d = new Date(sigDate);
+    return `${d.getFullYear()}년 ${d.getMonth()+1}월 ${d.getDate()}일`;
+  })() : '';
+
+  const sigDrafter = org.sig_drafter ? `<img src="${org.sig_drafter}" style="max-height:40px;max-width:60px;object-fit:contain;opacity:.85;mix-blend-mode:multiply">` : '';
+  const sigApprover = org.sig_approver ? `<img src="${org.sig_approver}" style="max-height:40px;max-width:60px;object-fit:contain;opacity:.85;mix-blend-mode:multiply">` : '';
+  const sigSeal = org.sig_seal ? `<img src="${org.sig_seal}" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);max-height:50px;max-width:50px;object-fit:contain;opacity:.8;mix-blend-mode:multiply">` : '';
+
+  const html = `<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8">
+  <style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Noto Sans KR','Malgun Gothic',sans-serif;font-size:11pt;padding:20mm 20mm 20mm 25mm;color:#000}
+  h2{text-align:center;font-size:18pt;letter-spacing:8px;margin-bottom:16px}
+  .info-row{display:flex;gap:20px;border-top:2px solid #000;border-bottom:1px solid #000;padding:7px 10px;margin-bottom:0}
+  .info-row span{font-size:10pt}
+  table{width:100%;border-collapse:collapse;margin-top:0}
+  th,td{border:1px solid #000;padding:5px 7px;font-size:10pt}
+  th{background:#f0f0f0;text-align:center}
+  td.num{text-align:right}
+  .sign-area{margin-top:20px;text-align:center;line-height:1.8}
+  .sign-block{display:inline-flex;gap:30px;justify-content:center;margin-top:8px}
+  .sign-unit{text-align:center}
+  .sign-line{border-bottom:1px solid #000;padding:2px 20px;min-width:120px;font-size:10pt}
+  @media print{@page{margin:0}body{padding:15mm 15mm 15mm 20mm}}
+  </style>
+  </head><body>
+  <div style="text-align:center;margin-bottom:4px;font-size:10pt">
+    ${esc(org.proj_name||'')} · ${esc(org.org_name)} · 기간: ${esc(org.period||'')} · 지원: ${esc(org.agency||'')}
+  </div>
+  <h2>지 출 결 의 서</h2>
+  <div class="info-row">
+    <span>결의번호: <b>${esc(res.res_no)}호</b></span>
+    <span>지출계획일: ${pDate}</span>
+    <span>지출일자: ${yDate}</span>
+  </div>
+  <table>
+    <thead><tr><th>번호</th><th>비목</th><th>지출목적</th><th>수령인</th><th>계좌번호</th><th>금액</th><th>비고</th></tr></thead>
+    <tbody>
+      ${items.map((it,i)=>`<tr>
+        <td style="text-align:center">${i+1}</td>
+        <td>${esc(it.category||'')}</td>
+        <td>${esc(it.purpose||'')}</td>
+        <td>${esc(it.vendor||'')}</td>
+        <td>${esc(it.account||'')}</td>
+        <td class="num">${(it.amount||0).toLocaleString()}원</td>
+        <td>${esc(it.note||'')}</td>
+      </tr>`).join('')}
+      <tr style="font-weight:700"><td colspan="5" style="text-align:right">합 계</td><td class="num">${total.toLocaleString()}원</td><td></td></tr>
+    </tbody>
+  </table>
+  <div style="margin-top:12px;text-align:right;font-size:10pt">총 지출금액: <b>${total.toLocaleString()}원</b></div>
+  <div class="sign-area">
+    위와 같이 지출 결의하오니 결재하여 주시기 바랍니다.<br>
+    ${sigDateStr}
+    <div class="sign-block">
+      <div class="sign-unit">
+        ${sigDrafter}
+        <div class="sign-line">${esc(org.drafter?.pos||'담당자')} <b>${esc(org.drafter?.name||org.manager||'')}</b></div>
+      </div>
+      <div class="sign-unit">
+        <div style="position:relative;display:inline-block">
+          ${sigApprover}
+          <div class="sign-line" style="position:relative">${esc(org.approver?.pos||'대표')} <b>${esc(org.rep_name||'')}</b> (인)
+            <span style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%)">${sigSeal}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  ${attachHtml}
+  <script>window.onload=function(){window.print();window.onafterprint=function(){window.close()};}<\/script>
+  </body></html>`;
+
+  const w = window.open('', '_blank', 'width=800,height=900');
+  w.document.write(html);
+  w.document.close();
+}
+
+// ── Utils ──────────────────────────────────────────────
+function formatDate(str) {
+  if (!str) return '-';
+  try {
+    const d = new Date(str);
+    if (isNaN(d)) return str;
+    return `${d.getFullYear()}. ${d.getMonth()+1}. ${d.getDate()}.`;
+  } catch { return str; }
+}
+
+function esc(s) {
+  if (s == null) return '';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+}
+
+function openModal(id) {
+  document.getElementById(id).classList.add('open');
+}
+
+document.querySelectorAll('.modal-overlay').forEach(m => {
+  m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); });
+});
+
+async function doLogout() {
+  await sb.auth.signOut();
+  location.href = 'index.html';
+}
+</script>
+</body>
+</html>
