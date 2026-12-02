@@ -97,6 +97,21 @@ input,select,textarea,button{font-family:inherit;}
 .detail-back button:hover{background:#2d4d7e;}
 .detail-title{font-size:18px;font-weight:700;color:#1b3a6b;}
 
+/* ── 편집 모달 ── */
+.edit-modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:3000;display:flex;align-items:center;justify-content:center;padding:16px;}
+.edit-modal-box{background:#fff;border-radius:12px;max-width:580px;width:100%;max-height:88vh;overflow-y:auto;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,.3);}
+.edit-modal-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid #e5e7eb;}
+.edit-modal-header strong{font-size:15px;color:#1b3a6b;}
+.edit-modal-close{background:none;border:none;font-size:20px;cursor:pointer;color:#6b7280;line-height:1;}
+.edit-field-row{margin-bottom:12px;}
+.edit-field-row label{display:block;font-size:12px;font-weight:600;color:#374151;margin-bottom:4px;}
+.edit-field-row input,.edit-field-row textarea{width:100%;padding:9px 12px;border:1px solid #d1d5db;border-radius:7px;font-size:13.5px;font-family:inherit;}
+.edit-field-row input:focus,.edit-field-row textarea:focus{outline:none;border-color:#7c3aed;box-shadow:0 0 0 3px rgba(124,58,237,.1);}
+.att-edit-item{border:1px solid #e5e7eb;border-radius:7px;padding:10px 12px;margin-bottom:7px;background:#f9fafb;}
+.att-edit-item .att-fn{font-size:11px;color:#9ca3af;margin-bottom:4px;}
+.att-edit-item input{width:100%;padding:6px 10px;border:1px solid #d1d5db;border-radius:5px;font-size:12.5px;}
+.edit-modal-footer{display:flex;gap:8px;justify-content:flex-end;border-top:1px solid #e5e7eb;padding-top:14px;margin-top:16px;}
+
 /* ── 진행바 ── */
 .progress-bar-wrap{background:#e5e7eb;border-radius:4px;height:8px;min-width:80px;}
 .progress-bar{border-radius:4px;height:8px;transition:width .4s;}
@@ -428,7 +443,7 @@ function saveLocal(){
     Object.entries(orgsData).forEach(([k,e])=>{
       const res=(e.data.resolutions||[]).map(r=>{
         const {attachmentFiles,...rest}=r;
-        return {...rest,attachmentFiles:(attachmentFiles||[]).map(f=>({name:f.name,type:f.type,size:f.size}))};
+        return {...rest,attachmentFiles:(attachmentFiles||[]).map(f=>({name:f.name,type:f.type,size:f.size,...(f.label?{label:f.label}:{})}))};
       });
       slim[k]={...e,data:{...e.data,resolutions:res}};
     });
@@ -672,8 +687,8 @@ function openDetail(orgCode){
       <td style="white-space:nowrap;">
         <button onclick="event.stopPropagation();printResDetail('${orgCode}','${r.resNo}')" style="padding:3px 10px;background:#475569;color:#fff;border:none;border-radius:4px;font-size:11px;cursor:pointer;margin-right:4px;">🖨️ 출력</button>
         <button onclick="event.stopPropagation();downloadResZip('${orgCode}','${r.resNo}')" style="padding:3px 10px;background:#1b3a6b;color:#fff;border:none;border-radius:4px;font-size:11px;cursor:pointer;margin-right:4px;">📦 ZIP${attCount?` (첨부${attCount})`:''}</button>
-        ${attCount?`<button onclick="event.stopPropagation();printOrgEvidence('${orgCode}','${r.resNo}')" style="padding:3px 10px;background:#0891b2;color:#fff;border:none;border-radius:4px;font-size:11px;cursor:pointer;">🖼️ 증빙출력</button>`:''}
-
+        ${attCount?`<button onclick="event.stopPropagation();printOrgEvidence('${orgCode}','${r.resNo}')" style="padding:3px 10px;background:#0891b2;color:#fff;border:none;border-radius:4px;font-size:11px;cursor:pointer;margin-right:4px;">🖼️ 증빙출력</button>`:''}
+        <button onclick="event.stopPropagation();editResolution('${orgCode}','${r.resNo}')" style="padding:3px 10px;background:#7c3aed;color:#fff;border:none;border-radius:4px;font-size:11px;cursor:pointer;">✏️ 편집</button>
       </td>
     </tr>`;
   }).join('');
@@ -682,6 +697,7 @@ function openDetail(orgCode){
     <div style="margin-bottom:14px;display:flex;gap:10px;flex-wrap:wrap;">
       <button onclick="downloadOrgZip('${orgCode}')" style="padding:8px 18px;background:#1b3a6b;color:#fff;border:none;border-radius:7px;cursor:pointer;font-size:13px;font-weight:600;">📦 ZIP 다운로드 (결의서+데이터)</button>
       <button onclick="printOrgLedger('${orgCode}')" style="padding:8px 18px;background:#059669;color:#fff;border:none;border-radius:7px;cursor:pointer;font-size:13px;font-weight:600;">📒 집행세부내역 출력</button>
+      <button onclick="editOrgInfo('${orgCode}')" style="padding:8px 18px;background:#7c3aed;color:#fff;border:none;border-radius:7px;cursor:pointer;font-size:13px;font-weight:600;">✏️ 단체정보 편집</button>
     </div>
     <div class="stat-grid" style="margin-bottom:16px;">
       <div class="stat-card"><div class="label">총 교부예산</div><div class="value">${fmtAmt(s.totalBudget)} 원</div></div>
@@ -1569,6 +1585,159 @@ async function printOrgEvidence(orgCode, resNo){
 }
 
 /* ════════════════════════════════
+   편집 기능 — 단체정보 편집
+════════════════════════════════ */
+let _editOrgCode=null;
+
+function editOrgInfo(orgCode){
+  _editOrgCode=orgCode;
+  const d=orgsData[orgCode]?.data;
+  if(!d){toast('단체 데이터를 찾을 수 없습니다.');return;}
+  document.getElementById('org-info-edit-fields').innerHTML=`
+    <div class="edit-field-row"><label>단체명</label>
+      <input id="edit-orgName" type="text" value="${(d.orgName||'').replace(/"/g,'&quot;')}" /></div>
+    <div class="edit-field-row"><label>담당자명 (기안란 · 서명란)</label>
+      <input id="edit-manager" type="text" value="${(d.manager||d.drafter?.name||'').replace(/"/g,'&quot;')}" placeholder="담당자 이름" /></div>
+    <div class="edit-field-row"><label>대표자명 (승인란 · 서명란)</label>
+      <input id="edit-repName" type="text" value="${(d.repName||d.approver?.name||'').replace(/"/g,'&quot;')}" placeholder="대표자 이름" /></div>`;
+  document.getElementById('org-info-edit-modal').style.display='flex';
+}
+
+function closeOrgInfoModal(){
+  document.getElementById('org-info-edit-modal').style.display='none';
+  _editOrgCode=null;
+}
+
+function saveOrgInfo(){
+  if(!_editOrgCode)return;
+  const d=orgsData[_editOrgCode].data;
+  const orgName=document.getElementById('edit-orgName').value.trim();
+  const manager=document.getElementById('edit-manager').value.trim();
+  const repName=document.getElementById('edit-repName').value.trim();
+  if(orgName) d.orgName=orgName;
+  d.manager=manager;
+  d.repName=repName;
+  if(d.drafter) d.drafter.name=manager;
+  if(d.approver) d.approver.name=repName;
+  saveLocal();
+  toast('✅ 단체정보가 저장되었습니다.');
+  const code=_editOrgCode;
+  closeOrgInfoModal();
+  openDetail(code);
+}
+
+/* ════════════════════════════════
+   편집 기능 — 결의서 편집 (붙임 설명 + 첨부파일 추가)
+════════════════════════════════ */
+let _editResOrgCode=null,_editResNo=null,_editNewFiles=[];
+
+async function editResolution(orgCode,resNo){
+  _editResOrgCode=orgCode;
+  _editResNo=resNo;
+  _editNewFiles=[];
+  const d=orgsData[orgCode]?.data;
+  if(!d){toast('단체 데이터를 찾을 수 없습니다.');return;}
+  const r=(d.resolutions||[]).find(x=>x.resNo===resNo);
+  if(!r){toast('결의서를 찾을 수 없습니다.');return;}
+
+  document.getElementById('res-edit-title').textContent=`✏️ 결의서 편집 — ${resNo}`;
+
+  // 첨부파일 메타 (orgsData 기준, label 포함)
+  const metaList=r.attachmentFiles||[];
+
+  let attHtml='';
+  if(metaList.length){
+    attHtml+=`<div style="font-size:12px;font-weight:600;color:#374151;margin-bottom:8px;">📎 기존 첨부파일 설명 편집</div>`;
+    metaList.forEach((f,i)=>{
+      const fn=(f.name||'파일'+(i+1)).replace(/</g,'&lt;');
+      const sz=f.size?` (${Math.round(f.size/1024)}KB)`:'';
+      const lbl=(f.label||'').replace(/"/g,'&quot;');
+      attHtml+=`<div class="att-edit-item">
+        <div class="att-fn">${fn}${sz}</div>
+        <input type="text" id="att-label-${i}" value="${lbl}" placeholder="붙임 설명 (예: 카드영수증, 출석부 등)" />
+      </div>`;
+    });
+  }else{
+    attHtml+=`<div style="color:#9ca3af;font-size:13px;padding:8px 0 12px;">기존 첨부파일이 없습니다.</div>`;
+  }
+  attHtml+=`
+    <div style="font-size:12px;font-weight:600;color:#374151;margin:14px 0 8px;">📤 첨부파일 추가</div>
+    <div id="new-files-preview"></div>
+    <label style="display:flex;align-items:center;gap:10px;padding:11px 14px;border:2px dashed #d1d5db;border-radius:7px;cursor:pointer;color:#6b7280;font-size:13px;background:#fafafa;margin-top:4px;">
+      <span>📂 파일 선택 (이미지, PDF 등)</span>
+      <input type="file" multiple accept="image/*,.pdf" style="display:none;" onchange="handleNewFiles(this)" />
+    </label>`;
+
+  const fields=document.getElementById('res-edit-fields');
+  fields.innerHTML=attHtml;
+  fields.dataset.existingCount=metaList.length;
+  document.getElementById('res-edit-modal').style.display='flex';
+}
+
+function handleNewFiles(input){
+  Array.from(input.files).forEach(file=>{
+    const idx=_editNewFiles.length;
+    _editNewFiles.push(file);
+    const preview=document.getElementById('new-files-preview');
+    const div=document.createElement('div');
+    div.style.cssText='border:1px solid #e5e7eb;border-radius:7px;padding:8px 12px;margin-bottom:7px;background:#f0fdf4;';
+    div.innerHTML=`<div style="font-size:11px;color:#374151;margin-bottom:4px;">📄 ${file.name.replace(/</g,'&lt;')} (${Math.round(file.size/1024)}KB)</div>
+      <input type="text" id="new-label-${idx}" placeholder="붙임 설명 (입력 안하면 파일명 사용)" style="width:100%;padding:6px 10px;border:1px solid #d1d5db;border-radius:5px;font-size:12.5px;font-family:inherit;" />`;
+    preview.appendChild(div);
+  });
+  input.value='';
+}
+
+function closeResEditModal(){
+  document.getElementById('res-edit-modal').style.display='none';
+  _editResOrgCode=null;_editResNo=null;_editNewFiles=[];
+}
+
+async function saveResEdit(){
+  if(!_editResOrgCode||!_editResNo)return;
+  const d=orgsData[_editResOrgCode].data;
+  const r=(d.resolutions||[]).find(x=>x.resNo===_editResNo);
+  if(!r)return;
+
+  const fields=document.getElementById('res-edit-fields');
+  const existingCount=parseInt(fields.dataset.existingCount)||0;
+
+  // 기존 첨부파일 label 업데이트
+  if(!r.attachmentFiles) r.attachmentFiles=[];
+  for(let i=0;i<existingCount;i++){
+    const inp=document.getElementById(`att-label-${i}`);
+    if(inp&&r.attachmentFiles[i]) r.attachmentFiles[i].label=inp.value.trim();
+  }
+
+  // 새 파일 추가
+  if(_editNewFiles.length){
+    toast('⏳ 파일 처리 중...',5000);
+    let existingIDB=[];
+    try{existingIDB=await MonitorAttachDB.get(`${_editResOrgCode}__${_editResNo}`)||[];}catch(e){}
+
+    const newObjs=await Promise.all(_editNewFiles.map((file,i)=>new Promise(res=>{
+      const reader=new FileReader();
+      reader.onload=e=>{
+        const lbl=(document.getElementById(`new-label-${i}`)?.value.trim())||'';
+        res({name:file.name,type:file.type,size:file.size,label:lbl,data:e.target.result});
+      };
+      reader.readAsDataURL(file);
+    })));
+
+    await MonitorAttachDB.set(`${_editResOrgCode}__${_editResNo}`,[...existingIDB,...newObjs]);
+    const newMeta=newObjs.map(f=>({name:f.name,type:f.type,size:f.size,label:f.label}));
+    r.attachmentFiles=[...(r.attachmentFiles||[]),...newMeta];
+  }
+
+  saveLocal();
+  const added=_editNewFiles.length;
+  toast(`✅ 저장 완료${added?` (파일 ${added}개 추가)`:''}`);
+  const code=_editResOrgCode;
+  closeResEditModal();
+  openDetail(code);
+}
+
+/* ════════════════════════════════
    초기화
 ════════════════════════════════ */
 (function init(){
@@ -1578,6 +1747,36 @@ async function printOrgEvidence(orgCode, resNo){
   setInterval(()=>{if(gasUrl) fetchFromGas();},5*60*1000);
 })();
 </script>
+
+<!-- 단체정보 편집 모달 -->
+<div id="org-info-edit-modal" style="display:none;" class="edit-modal-overlay">
+  <div class="edit-modal-box">
+    <div class="edit-modal-header">
+      <strong>✏️ 단체정보 편집</strong>
+      <button onclick="closeOrgInfoModal()" class="edit-modal-close">✕</button>
+    </div>
+    <div id="org-info-edit-fields"></div>
+    <div class="edit-modal-footer">
+      <button onclick="closeOrgInfoModal()" class="btn btn-outline btn-sm">취소</button>
+      <button onclick="saveOrgInfo()" class="btn btn-primary btn-sm">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- 결의서 편집 모달 -->
+<div id="res-edit-modal" style="display:none;" class="edit-modal-overlay">
+  <div class="edit-modal-box">
+    <div class="edit-modal-header">
+      <strong id="res-edit-title">✏️ 결의서 편집</strong>
+      <button onclick="closeResEditModal()" class="edit-modal-close">✕</button>
+    </div>
+    <div id="res-edit-fields"></div>
+    <div class="edit-modal-footer">
+      <button onclick="closeResEditModal()" class="btn btn-outline btn-sm">취소</button>
+      <button onclick="saveResEdit()" class="btn btn-primary btn-sm">저장</button>
+    </div>
+  </div>
+</div>
 
 <!-- 증빙사진 분류 모달 -->
 <div id="ev-select-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:2000;align-items:center;justify-content:center;padding:16px;">
