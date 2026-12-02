@@ -1624,10 +1624,8 @@ async function printOrgEvidence(orgCode, resNo){
     alert(`⚠️ [${resNo}] 첨부파일이 없습니다.\n결의서 편집 → 📂 파일 업로드에서 파일을 추가하세요.`);
     return;
   }
-  // 분류 선택 없이 모든 파일을 단독(1페이지씩) 직접 출력
-  _evMeta={orgCode,resNo,r};
-  _evFiles=allFiles.map(f=>({...f,evType:'single'}));
-  _doPrintEvidence();
+  toast('📂 증빙파일 불러오는 중...');
+  _openEvModal(orgCode,resNo,r,allFiles);
 }
 
 /* ════════════════════════════════
