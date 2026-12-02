@@ -1752,16 +1752,20 @@ async function editResolution(orgCode,resNo){
 }
 
 function handleNewFiles(input){
-  Array.from(input.files).forEach(file=>{
+  const files=Array.from(input.files);
+  if(!files.length) return;
+  files.forEach(file=>{
+    const isImg=(file.type||'').startsWith('image/');
     const idx=_editNewFiles.length;
     _editNewFiles.push(file);
     const preview=document.getElementById('new-files-preview');
     const div=document.createElement('div');
-    div.style.cssText='border:1px solid #e5e7eb;border-radius:7px;padding:8px 12px;margin-bottom:7px;background:#f0fdf4;';
-    div.innerHTML=`<div style="font-size:11px;color:#374151;margin-bottom:4px;">📄 ${file.name.replace(/</g,'&lt;')} (${Math.round(file.size/1024)}KB)</div>
+    div.style.cssText=`border:1px solid ${isImg?'#86efac':'#fca5a5'};border-radius:7px;padding:8px 12px;margin-bottom:7px;background:${isImg?'#f0fdf4':'#fff5f5'};`;
+    div.innerHTML=`<div style="font-size:11px;color:#374151;margin-bottom:4px;">${isImg?'🖼️':'📄'} ${file.name.replace(/</g,'&lt;')} (${Math.round(file.size/1024)||1}KB)${isImg?'':' <span style="color:#dc2626;font-weight:600;">⚠️ 이미지 아님 — 증빙출력에 포함 안 됨</span>'}</div>
       <input type="text" id="new-label-${idx}" placeholder="붙임 설명 (입력 안하면 파일명 사용)" style="width:100%;padding:6px 10px;border:1px solid #d1d5db;border-radius:5px;font-size:12.5px;font-family:inherit;" />`;
     preview.appendChild(div);
   });
+  toast(`📂 ${files.length}개 파일 선택됨 (이미지: ${files.filter(f=>(f.type||'').startsWith('image/')).length}개)`);
   input.value='';
 }
 
@@ -1914,9 +1918,12 @@ async function saveResEdit(){
   saveLocal();
   const msgs=[];
   if(deletedIdx.size) msgs.push(`${deletedIdx.size}개 삭제`);
-  if(_editNewFiles.length) msgs.push(`파일 ${_editNewFiles.length}개 추가`);
-  if(textAdded.length) msgs.push(`항목 ${textAdded.length}개 추가`);
-  toast(`✅ 저장 완료${msgs.length?` (${msgs.join(', ')})`:''}`);
+  if(_editNewFiles.length){
+    const imgCnt=_editNewFiles.filter(f=>(f.type||'').startsWith('image/')).length;
+    msgs.push(`파일 ${_editNewFiles.length}개 추가${imgCnt<_editNewFiles.length?` (이미지: ${imgCnt}개만 증빙출력 가능)`:' — 증빙출력 가능'}`);
+  }
+  if(textAdded.length) msgs.push(`텍스트항목 ${textAdded.length}개 추가 (증빙출력 불가)`);
+  toast(`✅ 저장 완료${msgs.length?`\n${msgs.join('\n')}`:''}`, 5000);
   const code=_editResOrgCode;
   closeResEditModal();
   openDetail(code);
