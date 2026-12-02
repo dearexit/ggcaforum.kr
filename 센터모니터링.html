@@ -466,6 +466,19 @@ function fmtDateTime(s){if(!s)return '-';try{const d=new Date(s);if(isNaN(d))ret
 function toast(msg,dur=2800){const el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),dur);}
 
 const ITEMS=['강사비','회의참석비','단순인건비','원고비','물품구입비','임차비','인쇄비','홍보비','식비','다과비','송금수수료'];
+const DEFAULT_EVIDENCE_GUIDE={
+  '강사비':'지출결의서, 강의확인서, 강사이력서, 강사료 지급내역서, 참석자 명단, 증빙사진, 이체확인증, 통장사본, 강의자료',
+  '회의참석비':'지출결의서, 회의참석 확인서, 회의참석비 지급내역서, 참석자명단, 회의록, 증빙사진, 이체확인증, 통장사본, 회의자료',
+  '단순인건비':'지출결의서, 근무확인서, 인건비 지급내역서, 증빙사진, 이체확인증, 통장사본',
+  '원고비':'지출결의서, 원고료 지급내역서, 이체확인증, 통장사본, 원고사본',
+  '물품구입비':'지출결의서, 거래명세서, 증빙사진(전체), 카드매출전표 또는 세금계산서·이체확인증 ※50만원 초과 시: 견적서·비교견적서 추가',
+  '임차비':'지출결의서, 증빙사진, 거래명세서(임대차계약서), 카드매출전표 또는 세금계산서·이체확인증 ※50만원 초과 시: 견적서·비교견적서 추가',
+  '인쇄비':'지출결의서, 거래명세서, 납품사진(전체), 인쇄물 견본품, 카드매출전표 또는 세금계산서·이체확인증 ※50만원 초과 시: 견적서·비교견적서 추가',
+  '홍보비':'지출결의서, 거래명세서, 물품사진(전체), 카드매출전표 또는 세금계산서·이체확인증 ※50만원 초과 시: 견적서·비교견적서 추가',
+  '식비':'지출결의서, 매출전표(영수증), 증빙사진, 참석자 명단',
+  '다과비':'지출결의서, 매출전표(영수증), 증빙사진, 참석자 명단',
+  '송금수수료':'지출결의서, 계좌이체 확인증',
+};
 
 function calcOrgStats(d){
   const totalBudget=d.totalBudget||Object.values(d.budget||{}).reduce((s,v)=>s+Number(v),0);
@@ -816,7 +829,7 @@ function _buildResHtml(r, d, orgCode, attFiles){
   const accountRows=(r.items||[]).filter(i=>i.payMethod==='계좌이체'&&i.account).map(i=>`${i.category}: ${i.account}`).join('<br>');
   const _evSeen=new Set();
   const evidenceRows=(r.items||[]).map(i=>{
-    const guide=i.evidence||(d.evidenceGuide||{})[i.category]||'(증빙서류 첨부)';
+    const guide=i.evidence||(d.evidenceGuide||{})[i.category]||DEFAULT_EVIDENCE_GUIDE[i.category]||'(증빙서류 첨부)';
     const key=`· [${i.category}] ${guide}`;
     if(_evSeen.has(key))return null;_evSeen.add(key);return key;
   }).filter(Boolean).join('<br>');
@@ -1687,7 +1700,7 @@ function editOrgInfo(orgCode){
   const _eg=d.evidenceGuide||{};
   const _egRows=ITEMS.map(cat=>`<div style="display:flex;gap:8px;align-items:center;margin-bottom:5px;">
     <label style="width:76px;font-size:11.5px;flex-shrink:0;color:#374151;">${cat}</label>
-    <input id="eg-${cat.replace(/\s/g,'_')}" type="text" value="${(_eg[cat]||'').replace(/"/g,'&quot;')}" placeholder="예: 카드매출전표, 거래명세서, 증빙사진" style="flex:1;padding:4px 8px;border:1px solid #d1d5db;border-radius:4px;font-size:12px;font-family:inherit;" />
+    <input id="eg-${cat.replace(/\s/g,'_')}" type="text" value="${(_eg[cat]||'').replace(/"/g,'&quot;')}" placeholder="${(DEFAULT_EVIDENCE_GUIDE[cat]||'').replace(/"/g,'&quot;')}" style="flex:1;padding:4px 8px;border:1px solid #d1d5db;border-radius:4px;font-size:12px;font-family:inherit;" />
   </div>`).join('');
   document.getElementById('org-info-edit-fields').innerHTML=`
     <div class="edit-field-row"><label>단체명</label>
