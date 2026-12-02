@@ -1343,8 +1343,9 @@ const _LEDGER_CSS=`
   .ev-g2-cell:last-child{border-right:none;}
   .ev-g2-cell img{max-width:100%;max-height:240mm;object-fit:contain;}
   /* 단독출력: 1장/페이지 */
-  .ev-g1{height:253mm;border:1px solid #000;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px;page-break-after:always;break-after:page;box-sizing:border-box;}
-  .ev-g1 img{max-width:100%;max-height:242mm;object-fit:contain;}
+  .ev-g1{height:253mm;border:1px solid #000;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px;page-break-after:always;break-after:page;box-sizing:border-box;overflow:hidden;}
+  .ev-g1 img{display:block;max-width:100%;max-height:238mm;width:auto;height:auto;margin:auto;}
+  .ev-g1 embed{display:block;width:100%;height:238mm;border:none;}
   @media print{body{margin:0;}button{display:none!important;}}
 `;
 
@@ -1470,7 +1471,8 @@ function _renderFileMedia(f,ctx){
   }
   if(_isPdf(f)&&f.data){
     if(ctx==='thumb')return `<div style="font-size:36px;line-height:1;">📄<div style="font-size:9px;color:#555;margin-top:2px;">PDF</div></div>`;
-    const h=ctx==='g1'?'248mm':(ctx==='g2'?'238px':'110px');
+    const h=ctx==='g2'?'238px':'110px';
+    if(ctx==='g1') return `<embed src="${f.data}" type="application/pdf">`;
     return `<embed src="${f.data}" type="application/pdf" style="width:100%;height:${h};border:none;">`;
   }
   const icon=_getFileIcon(f);
@@ -1996,19 +1998,21 @@ async function saveResEdit(){
 
 <!-- 증빙사진 분류 모달 -->
 <div id="ev-select-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:2000;align-items:center;justify-content:center;padding:16px;">
-  <div style="background:#fff;border-radius:12px;max-width:720px;width:100%;max-height:90vh;overflow-y:auto;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,0.3);">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-      <strong style="font-size:15px;">📂 증빙파일 분류 출력</strong>
-      <button onclick="_closeEvModal()" style="background:none;border:none;font-size:20px;cursor:pointer;color:#6b7280;">✕</button>
+  <div style="background:#fff;border-radius:12px;max-width:720px;width:100%;max-height:90vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,0.3);">
+    <div style="padding:20px 24px 0;flex-shrink:0;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <strong style="font-size:15px;">📂 증빙파일 분류 출력</strong>
+        <button onclick="_closeEvModal()" style="background:none;border:none;font-size:20px;cursor:pointer;color:#6b7280;">✕</button>
+      </div>
+      <p style="font-size:12px;color:#6b7280;margin-bottom:14px;line-height:1.7;">
+        <strong style="color:#1b3a6b;">🏪 물품</strong> 물품구입·식비·다과비 등 2열 그리드 &nbsp;
+        <strong style="color:#065f46;">🧾 영수증</strong> 영수증 2열 그리드 &nbsp;
+        <strong style="color:#92400e;">📸 단독</strong> 회의·강의·행사·근무확인 등 1열 전체 &nbsp;
+        <strong style="color:#6b7280;">✕ 제외</strong> 출력 안함
+      </p>
     </div>
-    <p style="font-size:12px;color:#6b7280;margin-bottom:14px;line-height:1.7;">
-      <strong style="color:#1b3a6b;">🏪 물품</strong> 물품구입·식비·다과비 등 2열 그리드 &nbsp;
-      <strong style="color:#065f46;">🧾 영수증</strong> 영수증 2열 그리드 &nbsp;
-      <strong style="color:#92400e;">📸 단독</strong> 회의·강의·행사·근무확인 등 1열 전체 &nbsp;
-      <strong style="color:#6b7280;">✕ 제외</strong> 출력 안함
-    </p>
-    <div id="ev-select-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-bottom:16px;"></div>
-    <div style="display:flex;gap:8px;justify-content:flex-end;border-top:1px solid #e5e7eb;padding-top:16px;">
+    <div id="ev-select-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;overflow-y:auto;flex:1;padding:0 24px 16px;"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;border-top:1px solid #e5e7eb;padding:16px 24px;flex-shrink:0;background:#fff;border-radius:0 0 12px 12px;">
       <button onclick="_closeEvModal()" style="padding:8px 16px;border:1px solid #d1d5db;border-radius:6px;background:#f9fafb;cursor:pointer;font-size:13px;">취소</button>
       <button onclick="_doPrintEvidence()" style="padding:8px 22px;background:#1b3a6b;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;font-size:13px;">🖨️ 선택 출력</button>
     </div>
