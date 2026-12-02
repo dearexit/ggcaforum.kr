@@ -823,10 +823,6 @@ function _buildResHtml(r, d, orgCode, attFiles){
   /* 붙임서류 */
   const attMeta=r.attachmentFiles||[];
   const attNames=attMeta.length?attMeta.map(f=>f.label||f.name):(r.attachments||[]);
-  const photoAtts=attMeta.filter(f=>(f.type||'').startsWith('image/'));
-  if(photoAtts.length>0&&photoAtts.length<=4&&!attNames.some(n=>n.includes('사진자료')||n.includes('물품구입'))){
-    attNames.push('증빙사진자료(물품구입)');
-  }
   const attCell=attNames.length?attNames.map((n,i)=>`붙임${i+1}. ${n}`).join('<br>'):'&nbsp;';
 
   /* 예산집행현황 */
