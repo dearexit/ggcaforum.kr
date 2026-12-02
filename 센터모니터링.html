@@ -1652,8 +1652,11 @@ async function editResolution(orgCode,resNo){
       const fn=(f.name||'파일'+(i+1)).replace(/</g,'&lt;');
       const sz=f.size?` (${Math.round(f.size/1024)}KB)`:'';
       const lbl=(f.label||'').replace(/"/g,'&quot;');
-      attHtml+=`<div class="att-edit-item">
-        <div class="att-fn">${fn}${sz}</div>
+      attHtml+=`<div class="att-edit-item" id="att-item-${i}">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+          <div class="att-fn">${fn}${sz}</div>
+          <button onclick="toggleDeleteAtt(${i})" id="att-del-btn-${i}" style="padding:2px 8px;border:1px solid #dc2626;border-radius:4px;background:#fff5f5;color:#dc2626;font-size:11px;cursor:pointer;white-space:nowrap;flex-shrink:0;">🗑️ 삭제</button>
+        </div>
         <input type="text" id="att-label-${i}" value="${lbl}" placeholder="붙임 설명 (예: 카드영수증, 출석부 등)" />
       </div>`;
     });
@@ -1688,6 +1691,25 @@ function handleNewFiles(input){
   input.value='';
 }
 
+function toggleDeleteAtt(i){
+  const item=document.getElementById(`att-item-${i}`);
+  const btn=document.getElementById(`att-del-btn-${i}`);
+  const inp=document.getElementById(`att-label-${i}`);
+  if(item.dataset.deleted){
+    delete item.dataset.deleted;
+    item.style.opacity='1';
+    btn.textContent='🗑️ 삭제';
+    btn.style.cssText='padding:2px 8px;border:1px solid #dc2626;border-radius:4px;background:#fff5f5;color:#dc2626;font-size:11px;cursor:pointer;white-space:nowrap;flex-shrink:0;';
+    inp.disabled=false;
+  }else{
+    item.dataset.deleted='true';
+    item.style.opacity='0.4';
+    btn.textContent='↩️ 취소';
+    btn.style.cssText='padding:2px 8px;border:1px solid #6b7280;border-radius:4px;background:#f3f4f6;color:#6b7280;font-size:11px;cursor:pointer;white-space:nowrap;flex-shrink:0;';
+    inp.disabled=true;
+  }
+}
+
 function closeResEditModal(){
   document.getElementById('res-edit-modal').style.display='none';
   _editResOrgCode=null;_editResNo=null;_editNewFiles=[];
@@ -1702,36 +1724,58 @@ async function saveResEdit(){
   const fields=document.getElementById('res-edit-fields');
   const existingCount=parseInt(fields.dataset.existingCount)||0;
 
-  // 기존 첨부파일 label 업데이트
+  // 삭제 인덱스 수집 + label 업데이트
+  const deletedIdx=new Set();
   if(!r.attachmentFiles) r.attachmentFiles=[];
   for(let i=0;i<existingCount;i++){
+    const item=document.getElementById(`att-item-${i}`);
+    if(item?.dataset.deleted){deletedIdx.add(i);continue;}
     const inp=document.getElementById(`att-label-${i}`);
     if(inp&&r.attachmentFiles[i]) r.attachmentFiles[i].label=inp.value.trim();
   }
 
-  // 새 파일 추가
-  if(_editNewFiles.length){
+  // 삭제 또는 추가가 있으면 IndexedDB 처리
+  const needsIDB=deletedIdx.size>0||_editNewFiles.length>0;
+  if(needsIDB){
     toast('⏳ 파일 처리 중...',5000);
     let existingIDB=[];
     try{existingIDB=await MonitorAttachDB.get(`${_editResOrgCode}__${_editResNo}`)||[];}catch(e){}
 
-    const newObjs=await Promise.all(_editNewFiles.map((file,i)=>new Promise(res=>{
-      const reader=new FileReader();
-      reader.onload=e=>{
-        const lbl=(document.getElementById(`new-label-${i}`)?.value.trim())||'';
-        res({name:file.name,type:file.type,size:file.size,label:lbl,data:e.target.result});
-      };
-      reader.readAsDataURL(file);
-    })));
+    // 삭제된 항목 제거
+    let updatedIDB=existingIDB.filter((_,i)=>!deletedIdx.has(i));
 
-    await MonitorAttachDB.set(`${_editResOrgCode}__${_editResNo}`,[...existingIDB,...newObjs]);
-    const newMeta=newObjs.map(f=>({name:f.name,type:f.type,size:f.size,label:f.label}));
-    r.attachmentFiles=[...(r.attachmentFiles||[]),...newMeta];
+    // 새 파일 추가
+    if(_editNewFiles.length){
+      const newObjs=await Promise.all(_editNewFiles.map((file,i)=>new Promise(res=>{
+        const reader=new FileReader();
+        reader.onload=e=>{
+          const lbl=(document.getElementById(`new-label-${i}`)?.value.trim())||'';
+          res({name:file.name,type:file.type,size:file.size,label:lbl,data:e.target.result});
+        };
+        reader.readAsDataURL(file);
+      })));
+      updatedIDB=[...updatedIDB,...newObjs];
+      const newMeta=newObjs.map(f=>({name:f.name,type:f.type,size:f.size,label:f.label}));
+      r.attachmentFiles=[...(r.attachmentFiles||[]),...newMeta];
+    }
+
+    if(updatedIDB.length){
+      await MonitorAttachDB.set(`${_editResOrgCode}__${_editResNo}`,updatedIDB);
+    }else{
+      try{await MonitorAttachDB.del(`${_editResOrgCode}__${_editResNo}`);}catch(e){}
+    }
+  }
+
+  // attachmentFiles 메타에서 삭제된 항목 제거
+  if(deletedIdx.size>0){
+    r.attachmentFiles=(r.attachmentFiles||[]).filter((_,i)=>!deletedIdx.has(i));
   }
 
   saveLocal();
-  const added=_editNewFiles.length;
-  toast(`✅ 저장 완료${added?` (파일 ${added}개 추가)`:''}`);
+  const msgs=[];
+  if(deletedIdx.size) msgs.push(`${deletedIdx.size}개 삭제`);
+  if(_editNewFiles.length) msgs.push(`${_editNewFiles.length}개 추가`);
+  toast(`✅ 저장 완료${msgs.length?` (${msgs.join(', ')})`:''}`);
   const code=_editResOrgCode;
   closeResEditModal();
   openDetail(code);
