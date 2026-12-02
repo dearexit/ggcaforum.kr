@@ -774,8 +774,8 @@ function _buildResHtml(r, d, orgCode){
       <td style="background:#f0f0f0;font-weight:700;">비 고</td>
     </tr>
     <tr>
-      <td style="height:52px;"></td>
-      <td style="height:52px;"></td>
+      <td style="height:52px;text-align:center;vertical-align:middle;font-size:11pt;font-weight:700;">${d.drafter?.name||d.manager||''}</td>
+      <td style="height:52px;text-align:center;vertical-align:middle;font-size:11pt;font-weight:700;">${d.approver?.name||d.repName||''}</td>
       <td></td>
     </tr>
   </table>`;
