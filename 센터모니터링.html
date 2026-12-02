@@ -812,17 +812,25 @@ function _buildResHtml(r, d, orgCode, attFiles){
     <td class="right-align"><strong>${fmtAmt(Number(i.amount)||0)}</strong></td>
   </tr>`).join('');
 
-  /* 계좌·증빙 */
-  const accountRows=(r.items||[]).filter(i=>i.account).map(i=>`${i.category}: ${i.account}`).join('<br>');
+  /* 계좌·증빙 — 계좌이체인 항목만 표시 */
+  const accountRows=(r.items||[]).filter(i=>i.payMethod==='계좌이체'&&i.account).map(i=>`${i.category}: ${i.account}`).join('<br>');
   const _evSeen=new Set();
   const evidenceRows=(r.items||[]).map(i=>{
     const key=`· [${i.category}] ${i.evidence||'(증빙서류 첨부)'}`;
     if(_evSeen.has(key))return null;_evSeen.add(key);return key;
   }).filter(Boolean).join('<br>');
 
-  /* 붙임서류 */
+  /* 붙임서류 — 이미지는 그룹화, 나머지는 개별 표시 */
   const attMeta=r.attachmentFiles||[];
-  const attNames=attMeta.length?attMeta.map(f=>f.label||f.name):(r.attachments||[]);
+  const imgAtts=attMeta.filter(f=>(f.type||'').startsWith('image/'));
+  const nonImgAtts=attMeta.filter(f=>!(f.type||'').startsWith('image/'));
+  const photoImgs=imgAtts.filter(f=>!(f.label||f.name||'').match(/영수증|receipt/i));
+  const rcImgs=imgAtts.filter(f=>(f.label||f.name||'').match(/영수증|receipt/i));
+  const imgGroups=[];
+  if(photoImgs.length>0) imgGroups.push('증빙자료사진(물품구입)');
+  if(rcImgs.length>0) imgGroups.push('증빙자료사진(영수증)');
+  const nonImgNames=nonImgAtts.length?nonImgAtts.map(f=>f.label||f.name):(attMeta.length?[]:(r.attachments||[]));
+  const attNames=[...imgGroups,...nonImgNames];
   const attCell=attNames.length?attNames.map((n,i)=>`붙임${i+1}. ${n}`).join('<br>'):'&nbsp;';
 
   /* 예산집행현황 */
@@ -876,7 +884,7 @@ function _buildResHtml(r, d, orgCode, attFiles){
       </tbody>
     </table>
     <table class="body-table" style="margin-top:8px;">
-      <tr><td class="row-head">지급계좌</td><td>${accountRows||'&nbsp;'}</td></tr>
+      ${accountRows?`<tr><td class="row-head">지급계좌</td><td>${accountRows}</td></tr>`:''}
       <tr><td class="row-head">증빙서류</td><td>${evidenceRows}</td></tr>
       <tr><td class="row-head">붙임서류</td><td>${attCell}</td></tr>
     </table>
