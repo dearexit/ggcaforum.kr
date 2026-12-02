@@ -692,7 +692,7 @@ function openDetail(orgCode){
       <td style="white-space:nowrap;">
         <button onclick="event.stopPropagation();printResDetail('${orgCode}','${r.resNo}')" style="padding:3px 10px;background:#475569;color:#fff;border:none;border-radius:4px;font-size:11px;cursor:pointer;margin-right:4px;">🖨️ 출력</button>
         <button onclick="event.stopPropagation();downloadResZip('${orgCode}','${r.resNo}')" style="padding:3px 10px;background:#1b3a6b;color:#fff;border:none;border-radius:4px;font-size:11px;cursor:pointer;margin-right:4px;">📦 ZIP${attCount?` (첨부${attCount})`:''}</button>
-        ${attCount?`<button onclick="event.stopPropagation();printOrgEvidence('${orgCode}','${r.resNo}')" style="padding:3px 10px;background:#0891b2;color:#fff;border:none;border-radius:4px;font-size:11px;cursor:pointer;margin-right:4px;">🖼️ 증빙출력</button>`:''}
+        <button onclick="event.stopPropagation();printOrgEvidence('${orgCode}','${r.resNo}')" style="padding:3px 10px;background:#0891b2;color:#fff;border:none;border-radius:4px;font-size:11px;cursor:pointer;margin-right:4px;">🖼️ 증빙출력</button>
         <button onclick="event.stopPropagation();editResolution('${orgCode}','${r.resNo}')" style="padding:3px 10px;background:#7c3aed;color:#fff;border:none;border-radius:4px;font-size:11px;cursor:pointer;">✏️ 편집</button>
       </td>
     </tr>`;
@@ -1598,11 +1598,11 @@ function _doPrintEvidence(){
 
   const html=`<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8">
   <title>증빙사진_${resNo}</title>
-  <style>${_LEDGER_CSS}@page{size:A4;margin:10mm;}</style></head><body>
+  <style>${_LEDGER_CSS}@page{size:A4 portrait;margin:10mm;}body{width:190mm;margin:0 auto;}</style></head><body>
   <div style="font-size:10px;color:#888;margin-bottom:4px;">${metaLine}</div>
   ${evPages}
   </body></html>`;
-  const win=window.open('','_blank','width=800,height=900');
+  const win=window.open('','_blank','width=820,height=1000');
   win.document.write(html);win.document.close();
   win.onload=()=>{win.focus();win.print();};
 }
@@ -1624,8 +1624,10 @@ async function printOrgEvidence(orgCode, resNo){
     alert(`⚠️ [${resNo}] 첨부파일이 없습니다.\n결의서 편집 → 📂 파일 업로드에서 파일을 추가하세요.`);
     return;
   }
-  toast('📂 증빙파일 불러오는 중...');
-  _openEvModal(orgCode,resNo,r,allFiles);
+  // 분류 선택 없이 모든 파일을 단독(1페이지씩) 직접 출력
+  _evMeta={orgCode,resNo,r};
+  _evFiles=allFiles.map(f=>({...f,evType:'single'}));
+  _doPrintEvidence();
 }
 
 /* ════════════════════════════════
@@ -1944,10 +1946,9 @@ async function saveResEdit(){
   const msgs=[];
   if(deletedIdx.size) msgs.push(`${deletedIdx.size}개 삭제`);
   if(_editNewFiles.length){
-    const viewCnt=_editNewFiles.filter(f=>{const t=f.type||'';return t.startsWith('image/')||t.includes('pdf');}).length;
-    msgs.push(`파일 ${_editNewFiles.length}개 추가${viewCnt>0?` (증빙출력 가능: ${viewCnt}개)`:' (증빙출력 불가)'}`);
+    msgs.push(`파일 ${_editNewFiles.length}개 추가 (증빙출력 가능)`);
   }
-  if(textAdded.length) msgs.push(`텍스트항목 ${textAdded.length}개 추가 (증빙출력 불가)`);
+  if(textAdded.length) msgs.push(`텍스트항목 ${textAdded.length}개 추가`);
   toast(`✅ 저장 완료${msgs.length?`\n${msgs.join('\n')}`:''}`, 5000);
   const code=_editResOrgCode;
   closeResEditModal();
