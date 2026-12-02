@@ -1332,19 +1332,19 @@ const _LEDGER_CSS=`
   .ev-page-title{text-align:center;font-size:12px;font-weight:700;border:1px solid #000;padding:5px;width:100%;box-sizing:border-box;}
   .ev-page-info{border:1px solid #000;border-top:none;padding:5px 10px;font-size:10px;line-height:1.7;width:100%;box-sizing:border-box;margin-bottom:2px;}
   /* 물품사진: 2×2 = 한 페이지 4장 */
-  .ev-g4{display:grid;grid-template-columns:1fr 1fr;height:228mm;border:1px solid #000;page-break-after:always;break-after:page;box-sizing:border-box;}
+  .ev-g4{display:grid;grid-template-columns:1fr 1fr;height:253mm;border:1px solid #000;page-break-after:always;break-after:page;box-sizing:border-box;}
   .ev-g4-cell{border-right:1px solid #000;border-bottom:1px solid #000;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px;overflow:hidden;box-sizing:border-box;}
   .ev-g4-cell:nth-child(2n){border-right:none;}
   .ev-g4-cell:nth-child(3),.ev-g4-cell:nth-child(4){border-bottom:none;}
-  .ev-g4-cell img{max-width:100%;max-height:106mm;object-fit:contain;}
+  .ev-g4-cell img{max-width:100%;max-height:120mm;object-fit:contain;}
   /* 영수증: 2열 = 한 페이지 2장 */
-  .ev-g2{display:grid;grid-template-columns:1fr 1fr;height:238mm;border:1px solid #000;page-break-after:always;break-after:page;box-sizing:border-box;}
+  .ev-g2{display:grid;grid-template-columns:1fr 1fr;height:253mm;border:1px solid #000;page-break-after:always;break-after:page;box-sizing:border-box;}
   .ev-g2-cell{border-right:1px solid #000;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px;overflow:hidden;box-sizing:border-box;}
   .ev-g2-cell:last-child{border-right:none;}
-  .ev-g2-cell img{max-width:100%;max-height:222mm;object-fit:contain;}
+  .ev-g2-cell img{max-width:100%;max-height:240mm;object-fit:contain;}
   /* 단독출력: 1장/페이지 */
-  .ev-g1{height:238mm;border:1px solid #000;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px;page-break-after:always;break-after:page;box-sizing:border-box;}
-  .ev-g1 img{max-width:100%;max-height:222mm;object-fit:contain;}
+  .ev-g1{height:253mm;border:1px solid #000;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px;page-break-after:always;break-after:page;box-sizing:border-box;}
+  .ev-g1 img{max-width:100%;max-height:242mm;object-fit:contain;}
   @media print{body{margin:0;}button{display:none!important;}}
 `;
 
@@ -1450,14 +1450,50 @@ function printOrgLedger(orgCode){
 let _evFiles=[],_evMeta={};
 
 function _isPdf(f){return (f.type||'').includes('pdf')||(typeof f.data==='string'&&f.data.startsWith('data:application/pdf'));}
+function _isImage(f){const t=f.type||'';return t.startsWith('image/')||(typeof f.data==='string'&&f.data.startsWith('data:image/'));}
+function _getFileIcon(f){
+  const name=(f.name||'').toLowerCase();const t=f.type||'';
+  if(_isPdf(f))return '📄';if(_isImage(f))return '🖼️';
+  if(name.endsWith('.hwp')||name.endsWith('.hwpx'))return '📝';
+  if(name.endsWith('.xlsx')||name.endsWith('.xls')||t.includes('spreadsheet')||t.includes('excel'))return '📊';
+  if(name.endsWith('.docx')||name.endsWith('.doc')||t.includes('word'))return '📄';
+  if(name.endsWith('.pptx')||name.endsWith('.ppt')||t.includes('presentation'))return '📊';
+  if(name.endsWith('.zip')||name.endsWith('.7z')||name.endsWith('.rar'))return '📦';
+  if(name.endsWith('.txt'))return '📃';
+  return '📎';
+}
+function _renderFileMedia(f,ctx){
+  if(!f)return '<div style="color:#ddd;font-size:11px;">-</div>';
+  if(_isImage(f)&&f.data){
+    if(ctx==='thumb')return `<img src="${f.data}" style="max-width:100%;max-height:110px;object-fit:contain;">`;
+    return `<img src="${f.data}" alt="${f.name||''}">`;
+  }
+  if(_isPdf(f)&&f.data){
+    if(ctx==='thumb')return `<div style="font-size:36px;line-height:1;">📄<div style="font-size:9px;color:#555;margin-top:2px;">PDF</div></div>`;
+    const h=ctx==='g1'?'248mm':(ctx==='g2'?'238px':'110px');
+    return `<embed src="${f.data}" type="application/pdf" style="width:100%;height:${h};border:none;">`;
+  }
+  const icon=_getFileIcon(f);
+  const ext=(f.name||'파일').split('.').pop().toUpperCase();
+  const size=f.size?(f.size>=1024*1024?(f.size/1024/1024).toFixed(1)+'MB':(f.size/1024).toFixed(0)+'KB'):'';
+  if(ctx==='thumb')return `<div style="font-size:30px;line-height:1;">${icon}<div style="font-size:9px;color:#555;margin-top:2px;">${ext}</div></div>`;
+  const big=ctx==='g1';
+  return `<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;padding:10px;text-align:center;">
+    <div style="font-size:${big?'64px':'40px'};line-height:1;">${icon}</div>
+    <div style="font-size:${big?'13px':'11px'};font-weight:700;margin-top:8px;color:#333;word-break:break-all;">${f.name||'파일'}</div>
+    <div style="font-size:10px;color:#888;margin-top:4px;">${ext} 파일</div>
+    ${size?`<div style="font-size:10px;color:#aaa;margin-top:2px;">크기: ${size}</div>`:''}
+    ${!f.data?`<div style="font-size:9px;color:#c00;margin-top:6px;">※ 파일 데이터 없음 — 편집에서 재업로드 필요</div>`:''}
+  </div>`;
+}
 function _openEvModal(orgCode,resNo,r,imgs){
   _evMeta={orgCode,resNo,r};
-  _evFiles=imgs.map(f=>({...f,evType:_isPdf(f)?'single':'photo'}));
+  _evFiles=imgs.map(f=>({...f,evType:(_isPdf(f)||(!_isImage(f)))?'single':'photo'}));
   const grid=document.getElementById('ev-select-grid');
   grid.innerHTML=_evFiles.map((f,i)=>`
     <div style="border:1px solid #e5e7eb;border-radius:8px;overflow:hidden;text-align:center;">
       <div style="height:110px;background:#f9fafb;display:flex;align-items:center;justify-content:center;overflow:hidden;">
-        ${_isPdf(f)?`<div style="font-size:36px;line-height:1;">📄<div style="font-size:9px;color:#555;margin-top:2px;">PDF</div></div>`:(f.data?`<img src="${f.data}" style="max-width:100%;max-height:110px;object-fit:contain;">`:'<span style="color:#9ca3af;font-size:11px;">이미지없음</span>')}
+        ${_renderFileMedia(f,'thumb')}
       </div>
       <div style="padding:3px 4px;font-size:9.5px;color:#6b7280;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${(f.name||'')}">${f.name||'파일'+(i+1)}</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:0;">
@@ -1519,7 +1555,7 @@ function _doPrintEvidence(){
     while(grp.length<4) grp.push(null);
     const cells=grp.map((f,ci)=>`
       <div class="ev-g4-cell">
-        ${f?(_isPdf(f)?`<embed src="${f.data}" type="application/pdf" style="width:100%;height:90px;border:none;">`:(f.data?`<img src="${f.data}" alt="${f.name||''}">`:'<div style="color:#ddd;font-size:11px;">-</div>')):'<div style="color:#ddd;font-size:11px;">-</div>'}
+        ${_renderFileMedia(f,'g4')}
         ${f?`<div class="ev-label">${f.name||'물품사진'+(i+ci+1)}</div>`:''}
       </div>`).join('');
     const pg=Math.floor(i/4)+1, tot=Math.ceil(photos.length/4);
@@ -1535,7 +1571,7 @@ function _doPrintEvidence(){
     while(grp.length<2) grp.push(null);
     const cells=grp.map((f,ci)=>`
       <div class="ev-g2-cell">
-        ${f?(_isPdf(f)?`<embed src="${f.data}" type="application/pdf" style="width:100%;height:150px;border:none;">`:(f.data?`<img src="${f.data}" alt="${f.name||''}">`:'<div style="color:#ddd;font-size:11px;">-</div>')):'<div style="color:#ddd;font-size:11px;">-</div>'}
+        ${_renderFileMedia(f,'g2')}
         ${f?`<div class="ev-label">${f.name||'영수증'+(i+ci+1)}</div>`:''}
       </div>`).join('');
     const pg=Math.floor(i/2)+1, tot=Math.ceil(receipts.length/2);
@@ -1545,17 +1581,14 @@ function _doPrintEvidence(){
     <div class="ev-g2">${cells}</div>`;
   }
 
-  // 단독출력: 1장씩 전체 페이지 (이미지 or PDF)
+  // 단독출력: 1장씩 전체 페이지
   singles.forEach((f,i)=>{
-    const isPdf=_isPdf(f);
-    const media=isPdf
-      ?`<embed src="${f.data}" type="application/pdf" style="width:100%;height:260mm;border:none;">`
-      :(f.data?`<img src="${f.data}" alt="${f.name||''}">`:'<div style="color:#aaa;">이미지 없음</div>');
+    const label=_isPdf(f)?'서류':(_isImage(f)?'사진':'첨부파일');
     evPages+=`
-    <div class="ev-page-title">증빙 ${isPdf?'서류':'사진'} 자료${singles.length>1?' '+(i+1)+'/'+singles.length:''}</div>
+    <div class="ev-page-title">증빙 ${label} 자료${singles.length>1?' '+(i+1)+'/'+singles.length:''}</div>
     <div class="ev-page-info">■ 결의서: ${resNo}&nbsp;&nbsp;■ ${contents||cats}</div>
     <div class="ev-g1">
-      ${media}
+      ${_renderFileMedia(f,'g1')}
       <div class="ev-label">${f.name||'파일'+(i+1)}</div>
     </div>`;
   });
@@ -1585,30 +1618,14 @@ async function printOrgEvidence(orgCode, resNo){
   try{ attFiles=await MonitorAttachDB.get(`${orgCode}__${resNo}`)||[]; }catch(e){}
   const metaOnly=(r.attachmentFiles||r.attachments||[]);
 
-  const isViewable=f=>{
-    if(!f.data) return false;
-    const t=f.type||'';
-    if(t.startsWith('image/')) return true;
-    if(t.includes('pdf')) return true;
-    if(typeof f.data==='string'&&(f.data.startsWith('data:image/')||f.data.startsWith('data:application/pdf'))) return true;
-    return false;
-  };
-
-  const viewable=attFiles.filter(isViewable);
-  if(!viewable.length){
-    const idbCount=attFiles.length;
-    const metaCount=metaOnly.length;
-    if(!metaCount){
-      alert(`⚠️ [${resNo}] 첨부파일이 없습니다.\n결의서 편집 → 📂 파일 업로드에서 이미지/PDF를 추가하세요.`);
-    }else if(!idbCount){
-      alert(`⚠️ [${resNo}] 첨부파일 메타 ${metaCount}건이 있으나 파일 데이터가 저장되지 않았습니다.\n결의서 편집 → 📂 파일 업로드로 실제 파일을 다시 업로드해 주세요.`);
-    }else{
-      alert(`⚠️ [${resNo}] 첨부파일 ${idbCount}건이 있으나 이미지/PDF가 없습니다.\n텍스트 항목은 증빙출력에서 제외됩니다.`);
-    }
+  // IndexedDB 파일이 없으면 메타만 사용 (파일명·아이콘 표시)
+  const allFiles=attFiles.length?attFiles:metaOnly.map(m=>({...m}));
+  if(!allFiles.length){
+    alert(`⚠️ [${resNo}] 첨부파일이 없습니다.\n결의서 편집 → 📂 파일 업로드에서 파일을 추가하세요.`);
     return;
   }
-  toast('🖼️ 증빙파일 불러오는 중...');
-  _openEvModal(orgCode,resNo,r,viewable);
+  toast('📂 증빙파일 불러오는 중...');
+  _openEvModal(orgCode,resNo,r,allFiles);
 }
 
 /* ════════════════════════════════
