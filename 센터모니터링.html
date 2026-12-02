@@ -829,7 +829,8 @@ function _buildResHtml(r, d, orgCode, attFiles){
   const imgGroups=[];
   if(photoImgs.length>0) imgGroups.push('증빙자료사진(물품구입)');
   if(rcImgs.length>0) imgGroups.push('증빙자료사진(영수증)');
-  const nonImgNames=nonImgAtts.length?nonImgAtts.map(f=>f.label||f.name):(attMeta.length?[]:(r.attachments||[]));
+  const _cleanAtt=f=>{let n=f.label||f.name||'';n=n.replace(/^붙임\d+[_\-]?\s*/,'');n=n.replace(/\.[^.]+$/,'');return n||f.name||'첨부파일';};
+  const nonImgNames=nonImgAtts.length?nonImgAtts.map(_cleanAtt):(attMeta.length?[]:(r.attachments||[]));
   const attNames=[...imgGroups,...nonImgNames];
   const attCell=attNames.length?attNames.map((n,i)=>`붙임${i+1}. ${n}`).join('<br>'):'&nbsp;';
 
