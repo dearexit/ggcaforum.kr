@@ -889,6 +889,21 @@ function _buildResHtml(r, d, orgCode, attFiles){
         <div class="sign-line">${d.approver?.pos||'대표'} <strong>${d.approver?.name||d.repName||''}</strong> &nbsp;(서명)</div>
       </div>
     </div>
+    <table class="center-confirm-table no-print-border" style="width:100%;border-collapse:collapse;margin-top:18px;">
+      <tr>
+        <td rowspan="3" style="border:1px solid #000;background:#f0f0f0;font-weight:700;font-size:10pt;text-align:center;width:70px;letter-spacing:.1em;word-break:keep-all;">센<br>터<br>확<br>인</td>
+        <td style="border:1px solid #000;background:#f5f5f5;font-weight:700;font-size:9pt;width:80px;padding:5px 8px;white-space:nowrap;">검토의견</td>
+        <td contenteditable="true" style="border:1px solid #000;padding:5px 10px;font-size:9.5pt;min-height:28px;vertical-align:middle;" data-placeholder="클릭하여 입력"></td>
+      </tr>
+      <tr>
+        <td style="border:1px solid #000;background:#f5f5f5;font-weight:700;font-size:9pt;padding:5px 8px;white-space:nowrap;">확인자</td>
+        <td contenteditable="true" style="border:1px solid #000;padding:5px 10px;font-size:9.5pt;min-height:28px;vertical-align:middle;"></td>
+      </tr>
+      <tr>
+        <td style="border:1px solid #000;background:#f5f5f5;font-weight:700;font-size:9pt;padding:5px 8px;white-space:nowrap;">확인일자</td>
+        <td contenteditable="true" style="border:1px solid #000;padding:5px 10px;font-size:9.5pt;min-height:28px;vertical-align:middle;"></td>
+      </tr>
+    </table>
   </div>`;
 
   return`<!DOCTYPE html><html lang="ko"><head>
@@ -913,8 +928,10 @@ function _buildResHtml(r, d, orgCode, attFiles){
     .sec-title{font-weight:700;font-size:9.5pt;margin:8px 0 4px;color:#333;}
     .sign-area{margin-top:16px;text-align:center;font-size:9.5pt;line-height:2;}
     .sign-line{margin-top:4px;font-size:10.5pt;font-weight:700;}
+    [contenteditable]:empty:before{content:attr(data-placeholder);color:#bbb;font-style:italic;}
+    [contenteditable]:focus{outline:2px solid #7c3aed;outline-offset:-1px;background:#fdf9ff;}
     .no-print{display:block;}
-    @media print{.no-print{display:none;}@page{margin:0;}.print-sheet{padding:10mm 8mm;}}
+    @media print{.no-print{display:none;}@page{margin:0;}.print-sheet{padding:10mm 8mm;}[contenteditable]:focus{outline:none;background:transparent;}[contenteditable]:empty:before{content:'';}}
   </style>
 </head><body>
   <div style="text-align:right;padding:8px 16px;background:#f0f4ff;border-bottom:1px solid #c7d2fe;" class="no-print">
