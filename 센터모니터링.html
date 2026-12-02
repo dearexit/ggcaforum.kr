@@ -809,7 +809,11 @@ function _buildResHtml(r, d, orgCode, attFiles){
 
   /* 계좌·증빙 */
   const accountRows=(r.items||[]).filter(i=>i.account).map(i=>`${i.category}: ${i.account}`).join('<br>');
-  const evidenceRows=(r.items||[]).map(i=>`· [${i.category}] ${i.evidence||'(증빙서류 첨부)'}`).join('<br>');
+  const _evSeen=new Set();
+  const evidenceRows=(r.items||[]).map(i=>{
+    const key=`· [${i.category}] ${i.evidence||'(증빙서류 첨부)'}`;
+    if(_evSeen.has(key))return null;_evSeen.add(key);return key;
+  }).filter(Boolean).join('<br>');
 
   /* 붙임서류 */
   const attMeta=r.attachmentFiles||[];
