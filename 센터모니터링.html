@@ -894,25 +894,6 @@ function _buildResHtml(r, d, orgCode, attFiles){
         <div class="sign-line">${d.approver?.pos||'대표'} <strong>${d.approver?.name||d.repName||''}</strong> &nbsp;(서명)</div>
       </div>
     </div>
-    <table class="center-confirm-table no-print-border" style="width:100%;border-collapse:collapse;margin-top:18px;">
-      <tr>
-        <td rowspan="2" style="border:1px solid #000;background:#f0f0f0;font-weight:700;font-size:10pt;text-align:center;width:70px;letter-spacing:.1em;word-break:keep-all;">센<br>터<br>확<br>인</td>
-        <td style="border:1px solid #000;background:#f5f5f5;font-weight:700;font-size:9pt;width:80px;padding:5px 8px;white-space:nowrap;">검토의견</td>
-        <td contenteditable="true" style="border:1px solid #000;padding:5px 10px;font-size:9.5pt;min-height:28px;vertical-align:middle;" data-placeholder="클릭하여 입력"></td>
-      </tr>
-      <tr>
-        <td colspan="2" style="border:1px solid #000;padding:0;">
-          <table style="width:100%;border-collapse:collapse;">
-            <tr>
-              <td style="border-right:1px solid #000;background:#f5f5f5;font-weight:700;font-size:9pt;padding:5px 8px;white-space:nowrap;width:80px;">확인자</td>
-              <td contenteditable="true" style="padding:5px 10px;font-size:9.5pt;min-height:28px;vertical-align:middle;width:40%;"></td>
-              <td style="border-left:1px solid #000;border-right:1px solid #000;background:#f5f5f5;font-weight:700;font-size:9pt;padding:5px 8px;white-space:nowrap;">확인일자</td>
-              <td contenteditable="true" style="padding:5px 10px;font-size:9.5pt;min-height:28px;vertical-align:middle;"></td>
-            </tr>
-          </table>
-        </td>
-      </tr>
-    </table>
   </div>`;
 
   return`<!DOCTYPE html><html lang="ko"><head>
@@ -1595,10 +1576,9 @@ async function printOrgEvidence(orgCode, resNo){
   const r=(d.resolutions||[]).find(x=>x.resNo===resNo);
   if(!r){toast('결의서를 찾을 수 없습니다.');return;}
 
-  toast('🖼️ 증빙사진 불러오는 중...',5000);
   let attFiles=[];
   try{ attFiles=await MonitorAttachDB.get(`${orgCode}__${resNo}`)||[]; }catch(e){}
-  if(!attFiles.length) attFiles=(r.attachmentFiles||r.attachments||[]);
+  const metaOnly=(r.attachmentFiles||r.attachments||[]);
 
   const isImgData=f=>{
     if(!f.data) return false;
@@ -1606,14 +1586,21 @@ async function printOrgEvidence(orgCode, resNo){
     if(typeof f.data==='string'&&f.data.startsWith('data:image/')) return true;
     return false;
   };
+
   const imgs=attFiles.filter(isImgData);
   if(!imgs.length){
-    const hasAny=attFiles.length;
-    toast(hasAny
-      ?`⚠️ 첨부파일 ${hasAny}건이 있으나 이미지 데이터가 없습니다. JSON을 다시 임포트해 주세요.`
-      :'⚠️ 이미지 첨부파일이 없습니다.');
+    const idbCount=attFiles.length;
+    const metaCount=metaOnly.length;
+    if(!metaCount){
+      alert(`⚠️ [${resNo}] 첨부파일이 없습니다.\n결의서 편집 → 📂 파일 업로드에서 이미지를 추가하세요.`);
+    }else if(!idbCount){
+      alert(`⚠️ [${resNo}] 첨부파일 메타 ${metaCount}건이 있으나 이미지 데이터가 저장되지 않았습니다.\n결의서 편집 → 📂 파일 업로드로 실제 이미지 파일을 다시 업로드해 주세요.`);
+    }else{
+      alert(`⚠️ [${resNo}] 첨부파일 ${idbCount}건이 있으나 이미지가 없습니다.\n(PDF·텍스트 항목은 증빙출력에서 제외됩니다)`);
+    }
     return;
   }
+  toast('🖼️ 증빙사진 불러오는 중...');
   _openEvModal(orgCode,resNo,r,imgs);
 }
 
