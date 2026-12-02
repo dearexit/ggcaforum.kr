@@ -796,7 +796,7 @@ function _buildResHtml(r, d, orgCode){
 
   /* 붙임서류 */
   const attMeta=r.attachmentFiles||[];
-  const attNames=attMeta.length?attMeta.map(f=>f.name):(r.attachments||[]);
+  const attNames=attMeta.length?attMeta.map(f=>f.label||f.name):(r.attachments||[]);
   const attCell=attNames.length?attNames.map((n,i)=>`붙임${i+1}. ${n}`).join('<br>'):'&nbsp;';
 
   /* 예산집행현황 */
@@ -1040,7 +1040,7 @@ async function downloadOrgZip(orgCode){
     // IndexedDB에서 첨부파일 바이너리 가져오기
     const attFiles=await MonitorAttachDB.get(`${orgCode}__${r.resNo}`);
     const attMeta=r.attachmentFiles||[];
-    const allAttNames=attFiles.length?attFiles.map(f=>f.name):attMeta.map(f=>f.name);
+    const allAttNames=attFiles.length?attFiles.map(f=>f.label||f.name):attMeta.map(f=>f.label||f.name);
     const attLegacy=(!allAttNames.length)?(r.attachments||[]):[];
     const attListHtml=allAttNames.length?`<div style="margin-top:16px;"><strong>붙임파일 목록:</strong><ul>${allAttNames.map((n,i)=>`<li>붙임${i+1}. ${n}</li>`).join('')}</ul></div>`
       :attLegacy.length?`<div style="margin-top:16px;"><strong>붙임파일 목록:</strong><ul>${attLegacy.map((a,i)=>`<li>붙임${i+1}. ${a}</li>`).join('')}</ul></div>`:'';
