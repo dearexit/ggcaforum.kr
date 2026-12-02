@@ -839,8 +839,11 @@ function _buildResHtml(r, d, orgCode, attFiles){
   const attMeta=r.attachmentFiles||[];
   const imgAtts=attMeta.filter(f=>(f.type||'').startsWith('image/'));
   const nonImgAtts=attMeta.filter(f=>!(f.type||'').startsWith('image/'));
-  const photoImgs=imgAtts.filter(f=>!(f.label||f.name||'').match(/영수증|receipt/i));
+  /* 이미지 중 문서성(명단·계획서·확인서 등)은 개별 표시 대상으로 분리 */
+  const _docImgRe=/명단|계획서|확인서|이력서|계약서|명세서|세금계산서|거래명세서|서류|서명|견적서/i;
   const rcImgs=imgAtts.filter(f=>(f.label||f.name||'').match(/영수증|receipt/i));
+  const docImgs=imgAtts.filter(f=>!(f.label||f.name||'').match(/영수증|receipt/i)&&(f.label||f.name||'').match(_docImgRe));
+  const photoImgs=imgAtts.filter(f=>!(f.label||f.name||'').match(/영수증|receipt/i)&&!(f.label||f.name||'').match(_docImgRe));
   /* 비목 기반 사진 그룹명 결정 */
   const _cats=[...new Set((r.items||[]).map(i=>i.category))];
   const _photoTypeMap={'강사비':'강의/교육','단순인건비':'강의/교육','원고비':'강의/교육','회의참석비':'행사/회의','식비':'행사','다과비':'행사','물품구입비':'물품구입','임차비':'물품구입','인쇄비':'물품구입','홍보비':'물품구입'};
@@ -850,8 +853,9 @@ function _buildResHtml(r, d, orgCode, attFiles){
   if(photoImgs.length>0) imgGroups.push(_photoLabel);
   if(rcImgs.length>0) imgGroups.push('증빙자료사진(영수증)');
   const _cleanAtt=f=>{let n=f.label||f.name||'';n=n.replace(/^붙임\d+[_\-]?\s*/,'');n=n.replace(/\.[^.]+$/,'');return n||f.name||'첨부파일';};
+  const docImgNames=docImgs.map(_cleanAtt);
   const nonImgNames=nonImgAtts.length?nonImgAtts.map(_cleanAtt):(attMeta.length?[]:(r.attachments||[]));
-  const attNames=[...imgGroups,...nonImgNames];
+  const attNames=[...imgGroups,...docImgNames,...nonImgNames];
   const attCell=attNames.length?attNames.map((n,i)=>`붙임${i+1}. ${n}`).join('<br>'):'&nbsp;';
 
   /* 예산집행현황 */
