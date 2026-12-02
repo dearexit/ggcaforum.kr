@@ -775,7 +775,8 @@ function _numToKor(n){
 }
 
 /* 결의서 HTML 생성 — 원본 양식 (출력/ZIP 공용) */
-function _buildResHtml(r, d, orgCode){
+function _buildResHtml(r, d, orgCode, attFiles){
+  attFiles=attFiles||[];
   const totalSum=(r.items||[]).reduce((s,i)=>s+(Number(i.amount)||0),0);
   const _pdSrc=r.payDate||r.planDate||'';
   const _pd=_pdSrc?new Date(_pdSrc):null;
@@ -878,17 +879,30 @@ function _buildResHtml(r, d, orgCode){
       </table>
     </div>
     <div class="sign-area">
-      위와 같이 지출 결의하오니 결재하여 주시기 바랍니다.<br>
-      <div style="margin-top:6px;">${todayStr}</div>
-      <div style="display:inline-flex;align-items:flex-end;gap:24px;margin-top:4px;">
+      위와 같이 지출 결의하오니 결재하여 주시기 바랍니다.
+      <div style="margin-top:8px;">${todayStr}</div>
+      <div style="display:flex;justify-content:space-around;margin-top:16px;gap:20px;">
         <div style="text-align:center;">
-          <div class="sign-line">${d.orgName||orgCode} ${d.drafter?.pos||'담당자'} <strong>${d.drafter?.name||d.manager||''}</strong></div>
+          <div style="font-size:9pt;color:#555;">${d.orgName||orgCode} ${d.drafter?.pos||'담당자'}</div>
+          <div style="font-size:14pt;font-weight:700;letter-spacing:.05em;border-bottom:1px solid #333;padding:4px 20px 2px;margin:4px 0 2px;">${d.drafter?.name||d.manager||''}</div>
+          <div style="font-size:9pt;">(서명)</div>
         </div>
         <div style="text-align:center;">
-          <div class="sign-line">${d.approver?.pos||'대표'} <strong>${d.repName||''}</strong> &nbsp;(인)</div>
+          <div style="font-size:9pt;color:#555;">${d.approver?.pos||'대표'}</div>
+          <div style="font-size:14pt;font-weight:700;letter-spacing:.05em;border-bottom:1px solid #333;padding:4px 20px 2px;margin:4px 0 2px;">${d.approver?.name||d.repName||''}</div>
+          <div style="font-size:9pt;">(서명)</div>
         </div>
       </div>
     </div>
+    ${attFiles.filter(f=>f.data).length?`<div style="margin-top:16px;border-top:1px solid #ccc;padding-top:12px;">
+      <div style="font-weight:700;font-size:9.5pt;margin-bottom:10px;">▶ 첨부파일</div>
+      ${attFiles.filter(f=>f.data).map((f,i)=>`<div style="margin-bottom:14px;page-break-inside:avoid;">
+        <div style="font-size:9pt;color:#555;margin-bottom:4px;">붙임${i+1}. ${f.label||f.name||''}</div>
+        ${(f.type||'').startsWith('image/')||(f.data||'').startsWith('data:image/')?
+          `<img src="${f.data}" style="max-width:100%;border:1px solid #e5e7eb;">`:
+          `<div style="font-size:9pt;color:#6b7280;padding:8px;background:#f9fafb;border:1px solid #e5e7eb;">[${f.type||'첨부파일'}] ${f.name||''}</div>`}
+      </div>`).join('')}
+    </div>`:''}
   </div>`;
 
   return`<!DOCTYPE html><html lang="ko"><head>
@@ -926,13 +940,15 @@ function _buildResHtml(r, d, orgCode){
 }
 
 /* 개별 결의서 출력 (새 창) */
-function printResDetail(orgCode, resNo){
+async function printResDetail(orgCode, resNo){
   const entry=orgsData[orgCode];
   if(!entry){toast('데이터를 찾을 수 없습니다.');return;}
   const d=entry.data;
   const r=(d.resolutions||[]).find(x=>x.resNo===resNo);
   if(!r){toast('결의서를 찾을 수 없습니다.');return;}
-  const html=_buildResHtml(r,d,orgCode);
+  let attFiles=[];
+  try{attFiles=await MonitorAttachDB.get(`${orgCode}__${resNo}`)||[];}catch(e){}
+  const html=_buildResHtml(r,d,orgCode,attFiles);
   const win=window.open('','_blank','width=900,height=1100');
   win.document.write(html);
   win.document.close();
