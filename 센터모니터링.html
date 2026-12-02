@@ -891,7 +891,7 @@ function _buildResHtml(r, d, orgCode, attFiles){
       위와 같이 지출 결의하오니 결재하여 주시기 바랍니다.<br>
       <div style="margin-top:6px;">${todayStr}</div>
       <div style="margin-top:4px;">
-        <div class="sign-line">${d.approver?.pos||'대표'} <strong>${d.approver?.name||d.repName||''}</strong> &nbsp;(서명)</div>
+        <div class="sign-line"><strong>${d.orgName||''}</strong></div>
       </div>
     </div>
   </div>`;
@@ -1433,7 +1433,7 @@ function printOrgLedger(orgCode){
     <div style="text-align:center;min-width:120px;">
       <div style="font-size:9pt;color:#555;">${org} 담당자</div>
       <div style="font-size:14pt;font-weight:700;letter-spacing:.05em;border-bottom:1px solid #333;padding:4px 20px 2px;margin:4px 0 2px;">${d.manager||d.drafter?.name||''}</div>
-      <div style="font-size:9pt;color:#333;">(서명)</div>
+      <div style="font-size:9pt;color:#333;">${d.orgName||''}</div>
     </div>
   </div>
   </body></html>`;
