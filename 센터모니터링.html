@@ -1171,14 +1171,16 @@ function processFiles(files){
         const attSaves=[];
         let totalAttach=0;
         (d.resolutions||[]).forEach(r=>{
-          const attFiles=r.attachmentFiles||[];
+          // attachmentFiles(신형) 또는 attachmentData(구형 단체파일) 모두 지원
+          const attFiles=r.attachmentFiles||r.attachmentData||[];
           const withData=attFiles.filter(f=>f.data);
           if(withData.length){
             totalAttach+=withData.length;
             attSaves.push(MonitorAttachDB.set(`${orgCode}__${r.resNo}`,withData));
-            // orgsData에는 메타만 (data 필드 제외)
-            r.attachmentFiles=attFiles.map(f=>({name:f.name,type:f.type,size:f.size}));
           }
+          // 통일: orgsData에는 attachmentFiles(메타만)로 저장
+          r.attachmentFiles=attFiles.map(f=>({name:f.name,type:f.type,size:f.size}));
+          delete r.attachmentData;
         });
         // 첨부파일 메타만 있고 binary 없는 항목 카운트
         let metaOnlyCount=0;
