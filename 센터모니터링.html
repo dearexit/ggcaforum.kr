@@ -883,19 +883,10 @@ function _buildResHtml(r, d, orgCode, attFiles){
       </table>
     </div>
     <div class="sign-area">
-      위와 같이 지출 결의하오니 결재하여 주시기 바랍니다.
-      <div style="margin-top:8px;">${todayStr}</div>
-      <div style="display:flex;justify-content:space-around;margin-top:16px;gap:20px;">
-        <div style="text-align:center;">
-          <div style="font-size:9pt;color:#555;">${d.orgName||orgCode} ${d.drafter?.pos||'담당자'}</div>
-          <div style="font-size:14pt;font-weight:700;letter-spacing:.05em;border-bottom:1px solid #333;padding:4px 20px 2px;margin:4px 0 2px;">${d.drafter?.name||d.manager||''}</div>
-          <div style="font-size:9pt;">(서명)</div>
-        </div>
-        <div style="text-align:center;">
-          <div style="font-size:9pt;color:#555;">${d.approver?.pos||'대표'}</div>
-          <div style="font-size:14pt;font-weight:700;letter-spacing:.05em;border-bottom:1px solid #333;padding:4px 20px 2px;margin:4px 0 2px;">${d.approver?.name||d.repName||''}</div>
-          <div style="font-size:9pt;">(서명)</div>
-        </div>
+      위와 같이 지출 결의하오니 결재하여 주시기 바랍니다.<br>
+      <div style="margin-top:6px;">${todayStr}</div>
+      <div style="margin-top:4px;">
+        <div class="sign-line">${d.approver?.pos||'대표'} <strong>${d.approver?.name||d.repName||''}</strong> &nbsp;(서명)</div>
       </div>
     </div>
   </div>`;
