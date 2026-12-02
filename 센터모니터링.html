@@ -894,15 +894,6 @@ function _buildResHtml(r, d, orgCode, attFiles){
         </div>
       </div>
     </div>
-    ${attFiles.filter(f=>f.data).length?`<div style="margin-top:16px;border-top:1px solid #ccc;padding-top:12px;">
-      <div style="font-weight:700;font-size:9.5pt;margin-bottom:10px;">▶ 첨부파일</div>
-      ${attFiles.filter(f=>f.data).map((f,i)=>`<div style="margin-bottom:14px;page-break-inside:avoid;">
-        <div style="font-size:9pt;color:#555;margin-bottom:4px;">붙임${i+1}. ${f.label||f.name||''}</div>
-        ${(f.type||'').startsWith('image/')||(f.data||'').startsWith('data:image/')?
-          `<img src="${f.data}" style="max-width:100%;border:1px solid #e5e7eb;">`:
-          `<div style="font-size:9pt;color:#6b7280;padding:8px;background:#f9fafb;border:1px solid #e5e7eb;">[${f.type||'첨부파일'}] ${f.name||''}</div>`}
-      </div>`).join('')}
-    </div>`:''}
   </div>`;
 
   return`<!DOCTYPE html><html lang="ko"><head>
@@ -940,15 +931,13 @@ function _buildResHtml(r, d, orgCode, attFiles){
 }
 
 /* 개별 결의서 출력 (새 창) */
-async function printResDetail(orgCode, resNo){
+function printResDetail(orgCode, resNo){
   const entry=orgsData[orgCode];
   if(!entry){toast('데이터를 찾을 수 없습니다.');return;}
   const d=entry.data;
   const r=(d.resolutions||[]).find(x=>x.resNo===resNo);
   if(!r){toast('결의서를 찾을 수 없습니다.');return;}
-  let attFiles=[];
-  try{attFiles=await MonitorAttachDB.get(`${orgCode}__${resNo}`)||[];}catch(e){}
-  const html=_buildResHtml(r,d,orgCode,attFiles);
+  const html=_buildResHtml(r,d,orgCode);
   const win=window.open('','_blank','width=900,height=1100');
   win.document.write(html);
   win.document.close();
@@ -1652,7 +1641,7 @@ function saveOrgInfo(){
 /* ════════════════════════════════
    편집 기능 — 결의서 편집 (붙임 설명 + 첨부파일 추가)
 ════════════════════════════════ */
-let _editResOrgCode=null,_editResNo=null,_editNewFiles=[];
+let _editResOrgCode=null,_editResNo=null,_editNewFiles=[],_editTextEntries=[];
 
 async function editResolution(orgCode,resNo){
   _editResOrgCode=orgCode;
@@ -1687,7 +1676,10 @@ async function editResolution(orgCode,resNo){
     attHtml+=`<div style="color:#9ca3af;font-size:13px;padding:8px 0 12px;">기존 첨부파일이 없습니다.</div>`;
   }
   attHtml+=`
-    <div style="font-size:12px;font-weight:600;color:#374151;margin:14px 0 8px;">📤 첨부파일 추가</div>
+    <div style="font-size:12px;font-weight:600;color:#374151;margin:14px 0 8px;">📝 붙임서류 항목 추가</div>
+    <div id="text-entries-preview"></div>
+    <button onclick="addTextEntry()" style="padding:7px 14px;border:1px solid #7c3aed;border-radius:6px;background:#f5f3ff;color:#7c3aed;font-size:12px;cursor:pointer;font-weight:600;margin-bottom:12px;">+ 파일명 추가 (텍스트만)</button>
+    <div style="font-size:12px;font-weight:600;color:#374151;margin:4px 0 8px;">📤 이미지·파일 직접 업로드</div>
     <div id="new-files-preview"></div>
     <label style="display:flex;align-items:center;gap:10px;padding:11px 14px;border:2px dashed #d1d5db;border-radius:7px;cursor:pointer;color:#6b7280;font-size:13px;background:#fafafa;margin-top:4px;">
       <span>📂 파일 선택 (이미지, PDF 등)</span>
@@ -1733,9 +1725,27 @@ function toggleDeleteAtt(i){
   }
 }
 
+function addTextEntry(){
+  const idx=_editTextEntries.length;
+  _editTextEntries.push('');
+  const preview=document.getElementById('text-entries-preview');
+  const div=document.createElement('div');
+  div.id=`text-entry-${idx}`;
+  div.style.cssText='display:flex;gap:6px;align-items:center;margin-bottom:7px;';
+  div.innerHTML=`<input type="text" id="text-name-${idx}" placeholder="파일명 (예: 카드영수증, 출석부 등)" style="flex:1;padding:7px 10px;border:1px solid #d1d5db;border-radius:5px;font-size:12.5px;font-family:inherit;" />
+    <button onclick="removeTextEntry(${idx})" style="padding:5px 8px;border:1px solid #dc2626;border-radius:4px;background:#fff5f5;color:#dc2626;font-size:11px;cursor:pointer;white-space:nowrap;">× 삭제</button>`;
+  preview.appendChild(div);
+  div.querySelector('input').focus();
+}
+
+function removeTextEntry(idx){
+  const el=document.getElementById(`text-entry-${idx}`);
+  if(el){el.dataset.removed='true';el.style.display='none';}
+}
+
 function closeResEditModal(){
   document.getElementById('res-edit-modal').style.display='none';
-  _editResOrgCode=null;_editResNo=null;_editNewFiles=[];
+  _editResOrgCode=null;_editResNo=null;_editNewFiles=[];_editTextEntries=[];
 }
 
 async function saveResEdit(){
@@ -1794,10 +1804,21 @@ async function saveResEdit(){
     r.attachmentFiles=(r.attachmentFiles||[]).filter((_,i)=>!deletedIdx.has(i));
   }
 
+  // 텍스트 파일명 항목 추가 (data 없음)
+  const textAdded=[];
+  for(let i=0;i<_editTextEntries.length;i++){
+    const el=document.getElementById(`text-entry-${i}`);
+    if(!el||el.dataset.removed) continue;
+    const val=(document.getElementById(`text-name-${i}`)?.value||'').trim();
+    if(val) textAdded.push({name:val,label:val,type:'',size:0});
+  }
+  if(textAdded.length) r.attachmentFiles=[...(r.attachmentFiles||[]),...textAdded];
+
   saveLocal();
   const msgs=[];
   if(deletedIdx.size) msgs.push(`${deletedIdx.size}개 삭제`);
-  if(_editNewFiles.length) msgs.push(`${_editNewFiles.length}개 추가`);
+  if(_editNewFiles.length) msgs.push(`파일 ${_editNewFiles.length}개 추가`);
+  if(textAdded.length) msgs.push(`항목 ${textAdded.length}개 추가`);
   toast(`✅ 저장 완료${msgs.length?` (${msgs.join(', ')})`:''}`);
   const code=_editResOrgCode;
   closeResEditModal();
