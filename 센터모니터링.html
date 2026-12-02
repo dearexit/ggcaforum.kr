@@ -1353,7 +1353,7 @@ function printOrgLedger(orgCode){
   const now=new Date().toLocaleDateString('ko-KR',{year:'numeric',month:'long',day:'numeric'});
 
   // 결의서별 → 항목별 행 (날짜순)
-  const resolutions=[...(d.resolutions||[])].sort((a,b)=>(a.payDate||a.planDate||'').localeCompare(b.payDate||b.planDate||''));
+  const resolutions=[...(d.resolutions||[])].sort((a,b)=>(a.resNo||'').localeCompare(b.resNo||'',undefined,{numeric:true}));
   const rows=[];
   resolutions.forEach(r=>{
     const items=r.items||[];
