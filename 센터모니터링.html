@@ -816,7 +816,8 @@ function _buildResHtml(r, d, orgCode, attFiles){
   const accountRows=(r.items||[]).filter(i=>i.payMethod==='계좌이체'&&i.account).map(i=>`${i.category}: ${i.account}`).join('<br>');
   const _evSeen=new Set();
   const evidenceRows=(r.items||[]).map(i=>{
-    const key=`· [${i.category}] ${i.evidence||'(증빙서류 첨부)'}`;
+    const guide=i.evidence||(d.evidenceGuide||{})[i.category]||'(증빙서류 첨부)';
+    const key=`· [${i.category}] ${guide}`;
     if(_evSeen.has(key))return null;_evSeen.add(key);return key;
   }).filter(Boolean).join('<br>');
 
@@ -1683,13 +1684,24 @@ function editOrgInfo(orgCode){
   _editOrgCode=orgCode;
   const d=orgsData[orgCode]?.data;
   if(!d){toast('단체 데이터를 찾을 수 없습니다.');return;}
+  const _eg=d.evidenceGuide||{};
+  const _egRows=ITEMS.map(cat=>`<div style="display:flex;gap:8px;align-items:center;margin-bottom:5px;">
+    <label style="width:76px;font-size:11.5px;flex-shrink:0;color:#374151;">${cat}</label>
+    <input id="eg-${cat.replace(/\s/g,'_')}" type="text" value="${(_eg[cat]||'').replace(/"/g,'&quot;')}" placeholder="예: 카드매출전표, 거래명세서, 증빙사진" style="flex:1;padding:4px 8px;border:1px solid #d1d5db;border-radius:4px;font-size:12px;font-family:inherit;" />
+  </div>`).join('');
   document.getElementById('org-info-edit-fields').innerHTML=`
     <div class="edit-field-row"><label>단체명</label>
       <input id="edit-orgName" type="text" value="${(d.orgName||'').replace(/"/g,'&quot;')}" /></div>
     <div class="edit-field-row"><label>담당자명 (기안란 · 서명란)</label>
       <input id="edit-manager" type="text" value="${(d.manager||d.drafter?.name||'').replace(/"/g,'&quot;')}" placeholder="담당자 이름" /></div>
     <div class="edit-field-row"><label>대표자명 (승인란 · 서명란)</label>
-      <input id="edit-repName" type="text" value="${(d.repName||d.approver?.name||'').replace(/"/g,'&quot;')}" placeholder="대표자 이름" /></div>`;
+      <input id="edit-repName" type="text" value="${(d.repName||d.approver?.name||'').replace(/"/g,'&quot;')}" placeholder="대표자 이름" /></div>
+    <div class="edit-field-row" style="flex-direction:column;align-items:flex-start;gap:8px;">
+      <label style="font-weight:600;">카테고리별 증빙서류 안내</label>
+      <div style="width:100%;background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;padding:10px 12px;">
+        ${_egRows}
+      </div>
+    </div>`;
   document.getElementById('org-info-edit-modal').style.display='flex';
 }
 
@@ -1709,6 +1721,9 @@ function saveOrgInfo(){
   d.repName=repName;
   if(d.drafter) d.drafter.name=manager;
   if(d.approver) d.approver.name=repName;
+  const _newEg={};
+  ITEMS.forEach(cat=>{const v=document.getElementById(`eg-${cat.replace(/\s/g,'_')}`)?.value.trim();if(v)_newEg[cat]=v;});
+  d.evidenceGuide=_newEg;
   saveLocal();
   toast('✅ 단체정보가 저장되었습니다.');
   const code=_editOrgCode;
