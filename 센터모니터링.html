@@ -1451,6 +1451,27 @@ function printOrgLedger(orgCode){
 let _evFiles=[],_evMeta={};
 
 function _isPdf(f){return (f.type||'').includes('pdf')||(typeof f.data==='string'&&f.data.startsWith('data:application/pdf'));}
+async function _pdfToImgs(dataUrl){
+  if(!window.pdfjsLib){
+    await new Promise((res,rej)=>{
+      const s=document.createElement('script');
+      s.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+      s.onload=()=>{pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';res();};
+      s.onerror=rej;document.head.appendChild(s);
+    });
+  }
+  const pdfDoc=await pdfjsLib.getDocument(dataUrl).promise;
+  const imgs=[];
+  for(let p=1;p<=pdfDoc.numPages;p++){
+    const page=await pdfDoc.getPage(p);
+    const vp=page.getViewport({scale:2});
+    const canvas=document.createElement('canvas');
+    canvas.width=vp.width;canvas.height=vp.height;
+    await page.render({canvasContext:canvas.getContext('2d'),viewport:vp}).promise;
+    imgs.push(canvas.toDataURL('image/jpeg',0.92));
+  }
+  return imgs;
+}
 function _isImage(f){const t=f.type||'';return t.startsWith('image/')||(typeof f.data==='string'&&f.data.startsWith('data:image/'));}
 function _getFileIcon(f){
   const name=(f.name||'').toLowerCase();const t=f.type||'';
@@ -1534,7 +1555,7 @@ function _closeEvModal(){
   document.getElementById('ev-select-modal').style.display='none';
 }
 
-function _doPrintEvidence(){
+async function _doPrintEvidence(){
   const photos=_evFiles.filter(f=>f.evType==='photo');
   const receipts=_evFiles.filter(f=>f.evType==='receipt');
   const singles=_evFiles.filter(f=>f.evType==='single');
@@ -1544,63 +1565,77 @@ function _doPrintEvidence(){
   const org=d.orgName||orgCode;
   const cats=[...new Set((r.items||[]).map(i=>i.category))].join(', ');
   const contents=(r.items||[]).map(i=>i.content).filter(Boolean).join(', ');
-  const totalAmt=(r.items||[]).reduce((s,i)=>s+(Number(i.amount)||0)+(Number(i.vat)||0),0);
-
-  let evPages='';
-  const metaLine=`결의서: ${resNo} / ${payDate} / ${org}`;
-  const photoInfo=`■ 구입물품명: ${contents}<br>■ 구입 목적: ${(r.items||[]).filter(i=>i.category==='물품구입비').map(i=>i.content).join(', ')||'(결의서 내용 참고)'}`;
-  const rcInfo=`■ 지출결의서: ${resNo}&nbsp;&nbsp;■ 구입 내역: ${contents||cats}<br><span style="color:#c00;font-size:9.5px;">※ 영수증 원본 훼손방지를 위해 복사·사진 촬영하여 보관</span>`;
-
-  // 물품사진: 4장씩 묶어 2×2 그리드
-  for(let i=0;i<photos.length;i+=4){
-    const grp=photos.slice(i,i+4);
-    while(grp.length<4) grp.push(null);
-    const cells=grp.map((f,ci)=>`
-      <div class="ev-g4-cell">
-        ${_renderFileMedia(f,'g4')}
-        ${f?`<div class="ev-label">${f.name||'물품사진'+(i+ci+1)}</div>`:''}
-      </div>`).join('');
-    const pg=Math.floor(i/4)+1, tot=Math.ceil(photos.length/4);
-    evPages+=`
-    <div class="ev-page-title">증빙 사진 자료 (물품구입사진)${tot>1?' &nbsp;'+pg+'/'+tot:''}</div>
-    <div class="ev-page-info">${photoInfo}</div>
-    <div class="ev-g4">${cells}</div>`;
-  }
-
-  // 영수증: 2장씩 묶어 2열 그리드
-  for(let i=0;i<receipts.length;i+=2){
-    const grp=receipts.slice(i,i+2);
-    while(grp.length<2) grp.push(null);
-    const cells=grp.map((f,ci)=>`
-      <div class="ev-g2-cell">
-        ${_renderFileMedia(f,'g2')}
-        ${f?`<div class="ev-label">${f.name||'영수증'+(i+ci+1)}</div>`:''}
-      </div>`).join('');
-    const pg=Math.floor(i/2)+1, tot=Math.ceil(receipts.length/2);
-    evPages+=`
-    <div class="ev-page-title">증빙 사진 자료 (영수증)${tot>1?' &nbsp;'+pg+'/'+tot:''}</div>
-    <div class="ev-page-info">${rcInfo}</div>
-    <div class="ev-g2">${cells}</div>`;
-  }
-
-  // 단독출력: 1장씩 전체 페이지
-  singles.forEach((f,i)=>{
-    const label=_isPdf(f)?'서류':(_isImage(f)?'사진':'첨부파일');
-    evPages+=`
-    <div class="ev-page-title">증빙 ${label} 자료${singles.length>1?' '+(i+1)+'/'+singles.length:''}</div>
-    <div class="ev-page-info">■ 결의서: ${resNo}&nbsp;&nbsp;■ ${contents||cats}</div>
-    <div class="ev-g1">
-      ${_renderFileMedia(f,'g1')}
-      <div class="ev-label">${f.name||'파일'+(i+1)}</div>
-    </div>`;
-  });
 
   _closeEvModal();
-  if(!evPages){toast('⚠️ 출력할 이미지가 없습니다.');return;}
+  const hasPdf=[...photos,...receipts,...singles].some(f=>_isPdf(f)&&f.data);
+  if(hasPdf) toast('📄 PDF 변환 중... 잠시 기다려 주세요.',15000);
+
+  const photoInfo=`■ 구입물품명: ${contents}<br>■ 구입 목적: ${(r.items||[]).filter(i=>i.category==='물품구입비').map(i=>i.content).join(', ')||'(결의서 내용 참고)'}`;
+  const rcInfo=`■ 지출결의서: ${resNo}&nbsp;&nbsp;■ 구입 내역: ${contents||cats}<br><span style="color:#c00;font-size:9.5px;">※ 영수증 원본 훼손방지를 위해 복사·사진 촬영하여 보관</span>`;
+  const metaLine=`결의서: ${resNo} / ${payDate} / ${org}`;
+
+  async function toImgData(f){
+    if(!_isPdf(f)||!f.data) return null;
+    try{const imgs=await _pdfToImgs(f.data);return imgs[0]||null;}catch(e){return null;}
+  }
+  function imgFile(f,imgData){return {...f,data:imgData,type:'image/jpeg'};}
+
+  // 물품사진: PDF → 첫 페이지 이미지로 변환
+  const photoRes=await Promise.all(photos.map(async f=>{
+    if(_isPdf(f)&&f.data){const img=await toImgData(f);return img?imgFile(f,img):f;}
+    return f;
+  }));
+
+  // 영수증: PDF → 첫 페이지 이미지로 변환
+  const rcRes=await Promise.all(receipts.map(async f=>{
+    if(_isPdf(f)&&f.data){const img=await toImgData(f);return img?imgFile(f,img):f;}
+    return f;
+  }));
+
+  let evPages='';
+
+  // 물품사진 그리드
+  for(let i=0;i<photoRes.length;i+=4){
+    const grp=photoRes.slice(i,i+4);
+    while(grp.length<4) grp.push(null);
+    const cells=grp.map((f,ci)=>`<div class="ev-g4-cell">${_renderFileMedia(f,'g4')}${f?`<div class="ev-label">${f.name||'물품사진'+(i+ci+1)}</div>`:''}</div>`).join('');
+    const pg=Math.floor(i/4)+1,tot=Math.ceil(photoRes.length/4);
+    evPages+=`<div class="ev-page-title">증빙 사진 자료 (물품구입사진)${tot>1?' &nbsp;'+pg+'/'+tot:''}</div><div class="ev-page-info">${photoInfo}</div><div class="ev-g4">${cells}</div>`;
+  }
+
+  // 영수증 그리드
+  for(let i=0;i<rcRes.length;i+=2){
+    const grp=rcRes.slice(i,i+2);
+    while(grp.length<2) grp.push(null);
+    const cells=grp.map((f,ci)=>`<div class="ev-g2-cell">${_renderFileMedia(f,'g2')}${f?`<div class="ev-label">${f.name||'영수증'+(i+ci+1)}</div>`:''}</div>`).join('');
+    const pg=Math.floor(i/2)+1,tot=Math.ceil(rcRes.length/2);
+    evPages+=`<div class="ev-page-title">증빙 사진 자료 (영수증)${tot>1?' &nbsp;'+pg+'/'+tot:''}</div><div class="ev-page-info">${rcInfo}</div><div class="ev-g2">${cells}</div>`;
+  }
+
+  // 단독출력: PDF → 전 페이지 이미지 변환
+  for(let si=0;si<singles.length;si++){
+    const f=singles[si];
+    const info=`■ 결의서: ${resNo}&nbsp;&nbsp;■ ${contents||cats}`;
+    if(_isPdf(f)&&f.data){
+      let pdfImgs=null;
+      try{pdfImgs=await _pdfToImgs(f.data);}catch(e){}
+      if(pdfImgs&&pdfImgs.length){
+        pdfImgs.forEach((imgData,pi)=>{
+          evPages+=`<div class="ev-page-title">증빙 서류 자료${pdfImgs.length>1?' '+(pi+1)+'/'+pdfImgs.length:''}　${f.name||''}</div><div class="ev-page-info">${info}</div><div class="ev-g1"><img src="${imgData}" alt="${f.name||''}"><div class="ev-label">${f.name||''}${pdfImgs.length>1?` (${pi+1}/${pdfImgs.length})`:''}</div></div>`;
+        });
+        continue;
+      }
+    }
+    const label=_isImage(f)?'사진':'첨부파일';
+    evPages+=`<div class="ev-page-title">증빙 ${label} 자료${singles.length>1?' '+(si+1)+'/'+singles.length:''}</div><div class="ev-page-info">${info}</div><div class="ev-g1">${_renderFileMedia(f,'g1')}<div class="ev-label">${f.name||'파일'+(si+1)}</div></div>`;
+  }
+
+  if(!evPages){toast('⚠️ 출력할 파일이 없습니다.');return;}
 
   const html=`<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8">
-  <title>증빙사진_${resNo}</title>
+  <title>증빙_${resNo}</title>
   <style>${_LEDGER_CSS}@page{size:A4 portrait;margin:10mm;}body{width:190mm;margin:0 auto;}</style></head><body>
+  <button onclick="window.print()" class="no-print" style="position:fixed;top:10px;right:10px;z-index:9999;padding:10px 20px;background:#1b3a6b;color:#fff;border:none;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,0.2);">🖨️ 출력</button>
   <div style="font-size:10px;color:#888;margin-bottom:4px;">${metaLine}</div>
   ${evPages}
   </body></html>`;
