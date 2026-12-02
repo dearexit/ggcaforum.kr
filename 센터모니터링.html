@@ -1421,7 +1421,14 @@ function printOrgLedger(orgCode){
   </table>
   <p class="note">※ 집행내역서는 통장지출 내역과 일치하여야 함.</p>
   <p class="note">※ 지출결의서, 각종 영수증, 통장 등 세부증빙자료는 별도 제출.</p>
-  <div class="sub" style="margin-top:16px;">작성일 : ${now}&nbsp;&nbsp;&nbsp;${org} 담당자 (인)</div>
+  <div style="margin-top:24px;display:flex;justify-content:space-between;align-items:flex-end;font-size:9.5pt;">
+    <div>작성일 : ${now}</div>
+    <div style="text-align:center;min-width:120px;">
+      <div style="font-size:9pt;color:#555;">${org} 담당자</div>
+      <div style="font-size:14pt;font-weight:700;letter-spacing:.05em;border-bottom:1px solid #333;padding:4px 20px 2px;margin:4px 0 2px;">${d.manager||d.drafter?.name||''}</div>
+      <div style="font-size:9pt;color:#333;">(서명)</div>
+    </div>
+  </div>
   </body></html>`;
 
   const win=window.open('','_blank','width=900,height=800');
