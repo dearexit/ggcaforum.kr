@@ -1334,16 +1334,16 @@ const _LEDGER_CSS=`
   .ev-page-title{flex-shrink:0;text-align:center;font-size:12px;font-weight:700;border:1px solid #000;padding:5px;box-sizing:border-box;}
   .ev-page-info{flex-shrink:0;border:1px solid #000;border-top:none;padding:5px 10px;font-size:10px;line-height:1.6;box-sizing:border-box;overflow:hidden;max-height:22mm;}
   /* 물품사진: 2×2 그리드 */
-  .ev-g4{display:grid;grid-template-columns:1fr 1fr;flex:1;border:1px solid #000;border-top:none;box-sizing:border-box;min-height:0;}
-  .ev-g4-cell{border-right:1px solid #000;border-bottom:1px solid #000;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px;overflow:hidden;box-sizing:border-box;}
+  .ev-g4{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;flex:1;border:1px solid #000;border-top:none;box-sizing:border-box;min-height:0;}
+  .ev-g4-cell{border-right:1px solid #000;border-bottom:1px solid #000;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px;overflow:hidden;box-sizing:border-box;min-height:0;}
   .ev-g4-cell:nth-child(2n){border-right:none;}
   .ev-g4-cell:nth-child(3),.ev-g4-cell:nth-child(4){border-bottom:none;}
-  .ev-g4-cell img{max-width:100%;max-height:100%;object-fit:contain;}
+  .ev-g4-cell img{display:block;max-width:100%;max-height:100%;object-fit:contain;margin:auto;}
   /* 영수증: 2열 그리드 */
-  .ev-g2{display:grid;grid-template-columns:1fr 1fr;flex:1;border:1px solid #000;border-top:none;box-sizing:border-box;min-height:0;}
-  .ev-g2-cell{border-right:1px solid #000;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px;overflow:hidden;box-sizing:border-box;}
+  .ev-g2{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr;flex:1;border:1px solid #000;border-top:none;box-sizing:border-box;min-height:0;}
+  .ev-g2-cell{border-right:1px solid #000;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px;overflow:hidden;box-sizing:border-box;min-height:0;}
   .ev-g2-cell:last-child{border-right:none;}
-  .ev-g2-cell img{max-width:100%;max-height:100%;object-fit:contain;}
+  .ev-g2-cell img{display:block;max-width:100%;max-height:100%;object-fit:contain;margin:auto;}
   /* 단독출력 */
   .ev-g1{flex:1;border:1px solid #000;border-top:none;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px;box-sizing:border-box;overflow:hidden;min-height:0;}
   .ev-g1 img{display:block;max-width:100%;max-height:100%;width:auto;height:auto;margin:auto;object-fit:contain;}
@@ -1566,14 +1566,12 @@ async function _doPrintEvidence(){
   const payDate=(r.payDate||r.planDate||'').replace(/-/g,'.');
   const org=d.orgName||orgCode;
   const cats=[...new Set((r.items||[]).map(i=>i.category))].join(', ');
-  const contents=(r.items||[]).map(i=>i.content).filter(Boolean).join(', ');
-
   _closeEvModal();
   const hasPdf=[...photos,...receipts,...singles].some(f=>_isPdf(f)&&f.data);
   if(hasPdf) toast('📄 PDF 변환 중... 잠시 기다려 주세요.',15000);
 
-  const photoInfo=`■ 구입물품명: ${contents}<br>■ 구입 목적: ${(r.items||[]).filter(i=>i.category==='물품구입비').map(i=>i.content).join(', ')||'(결의서 내용 참고)'}`;
-  const rcInfo=`■ 지출결의서: ${resNo}&nbsp;&nbsp;■ 구입 내역: ${contents||cats}<br><span style="color:#c00;font-size:9.5px;">※ 영수증 원본 훼손방지를 위해 복사·사진 촬영하여 보관</span>`;
+  const photoInfo=`■ 지출결의서: ${resNo} / ${payDate}&nbsp;&nbsp;■ ${cats}`;
+  const rcInfo=`■ 지출결의서: ${resNo} / ${payDate}&nbsp;&nbsp;■ ${cats}<br><span style="color:#c00;font-size:9.5px;">※ 영수증 원본 훼손방지를 위해 복사·사진 촬영하여 보관</span>`;
   const metaLine=`결의서: ${resNo} / ${payDate} / ${org}`;
 
   async function toImgData(f){
@@ -1617,7 +1615,7 @@ async function _doPrintEvidence(){
   // 단독출력: PDF → 전 페이지 이미지 변환
   for(let si=0;si<singles.length;si++){
     const f=singles[si];
-    const info=`■ 결의서: ${resNo}&nbsp;&nbsp;■ ${contents||cats}`;
+    const info=`■ 결의서: ${resNo} / ${payDate}&nbsp;&nbsp;■ ${cats}`;
     if(_isPdf(f)&&f.data){
       let pdfImgs=null;
       try{pdfImgs=await _pdfToImgs(f.data);}catch(e){}
