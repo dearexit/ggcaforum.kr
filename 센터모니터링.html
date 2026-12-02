@@ -1449,14 +1449,15 @@ function printOrgLedger(orgCode){
 ════════════════════════════════ */
 let _evFiles=[],_evMeta={};
 
+function _isPdf(f){return (f.type||'').includes('pdf')||(typeof f.data==='string'&&f.data.startsWith('data:application/pdf'));}
 function _openEvModal(orgCode,resNo,r,imgs){
   _evMeta={orgCode,resNo,r};
-  _evFiles=imgs.map(f=>({...f,evType:'photo'}));
+  _evFiles=imgs.map(f=>({...f,evType:_isPdf(f)?'single':'photo'}));
   const grid=document.getElementById('ev-select-grid');
   grid.innerHTML=_evFiles.map((f,i)=>`
     <div style="border:1px solid #e5e7eb;border-radius:8px;overflow:hidden;text-align:center;">
       <div style="height:110px;background:#f9fafb;display:flex;align-items:center;justify-content:center;overflow:hidden;">
-        ${f.data?`<img src="${f.data}" style="max-width:100%;max-height:110px;object-fit:contain;">`:'<span style="color:#9ca3af;font-size:11px;">이미지없음</span>'}
+        ${_isPdf(f)?`<div style="font-size:36px;line-height:1;">📄<div style="font-size:9px;color:#555;margin-top:2px;">PDF</div></div>`:(f.data?`<img src="${f.data}" style="max-width:100%;max-height:110px;object-fit:contain;">`:'<span style="color:#9ca3af;font-size:11px;">이미지없음</span>')}
       </div>
       <div style="padding:3px 4px;font-size:9.5px;color:#6b7280;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${(f.name||'')}">${f.name||'파일'+(i+1)}</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:0;">
@@ -1518,7 +1519,7 @@ function _doPrintEvidence(){
     while(grp.length<4) grp.push(null);
     const cells=grp.map((f,ci)=>`
       <div class="ev-g4-cell">
-        ${f&&f.data?`<img src="${f.data}" alt="${f.name||''}">`:'<div style="color:#ddd;font-size:11px;">-</div>'}
+        ${f?(_isPdf(f)?`<embed src="${f.data}" type="application/pdf" style="width:100%;height:90px;border:none;">`:(f.data?`<img src="${f.data}" alt="${f.name||''}">`:'<div style="color:#ddd;font-size:11px;">-</div>')):'<div style="color:#ddd;font-size:11px;">-</div>'}
         ${f?`<div class="ev-label">${f.name||'물품사진'+(i+ci+1)}</div>`:''}
       </div>`).join('');
     const pg=Math.floor(i/4)+1, tot=Math.ceil(photos.length/4);
@@ -1534,7 +1535,7 @@ function _doPrintEvidence(){
     while(grp.length<2) grp.push(null);
     const cells=grp.map((f,ci)=>`
       <div class="ev-g2-cell">
-        ${f&&f.data?`<img src="${f.data}" alt="${f.name||''}">`:'<div style="color:#ddd;font-size:11px;">-</div>'}
+        ${f?(_isPdf(f)?`<embed src="${f.data}" type="application/pdf" style="width:100%;height:150px;border:none;">`:(f.data?`<img src="${f.data}" alt="${f.name||''}">`:'<div style="color:#ddd;font-size:11px;">-</div>')):'<div style="color:#ddd;font-size:11px;">-</div>'}
         ${f?`<div class="ev-label">${f.name||'영수증'+(i+ci+1)}</div>`:''}
       </div>`).join('');
     const pg=Math.floor(i/2)+1, tot=Math.ceil(receipts.length/2);
@@ -1544,14 +1545,18 @@ function _doPrintEvidence(){
     <div class="ev-g2">${cells}</div>`;
   }
 
-  // 단독출력: 1장씩 전체 페이지
+  // 단독출력: 1장씩 전체 페이지 (이미지 or PDF)
   singles.forEach((f,i)=>{
+    const isPdf=_isPdf(f);
+    const media=isPdf
+      ?`<embed src="${f.data}" type="application/pdf" style="width:100%;height:260mm;border:none;">`
+      :(f.data?`<img src="${f.data}" alt="${f.name||''}">`:'<div style="color:#aaa;">이미지 없음</div>');
     evPages+=`
-    <div class="ev-page-title">증빙 사진 자료${singles.length>1?' '+(i+1)+'/'+singles.length:''}</div>
+    <div class="ev-page-title">증빙 ${isPdf?'서류':'사진'} 자료${singles.length>1?' '+(i+1)+'/'+singles.length:''}</div>
     <div class="ev-page-info">■ 결의서: ${resNo}&nbsp;&nbsp;■ ${contents||cats}</div>
     <div class="ev-g1">
-      ${f.data?`<img src="${f.data}" alt="${f.name||''}">`:'<div style="color:#aaa;">이미지 없음</div>'}
-      <div class="ev-label">${f.name||'사진'+(i+1)}</div>
+      ${media}
+      <div class="ev-label">${f.name||'파일'+(i+1)}</div>
     </div>`;
   });
 
@@ -1580,28 +1585,30 @@ async function printOrgEvidence(orgCode, resNo){
   try{ attFiles=await MonitorAttachDB.get(`${orgCode}__${resNo}`)||[]; }catch(e){}
   const metaOnly=(r.attachmentFiles||r.attachments||[]);
 
-  const isImgData=f=>{
+  const isViewable=f=>{
     if(!f.data) return false;
-    if((f.type||'').startsWith('image/')) return true;
-    if(typeof f.data==='string'&&f.data.startsWith('data:image/')) return true;
+    const t=f.type||'';
+    if(t.startsWith('image/')) return true;
+    if(t.includes('pdf')) return true;
+    if(typeof f.data==='string'&&(f.data.startsWith('data:image/')||f.data.startsWith('data:application/pdf'))) return true;
     return false;
   };
 
-  const imgs=attFiles.filter(isImgData);
-  if(!imgs.length){
+  const viewable=attFiles.filter(isViewable);
+  if(!viewable.length){
     const idbCount=attFiles.length;
     const metaCount=metaOnly.length;
     if(!metaCount){
-      alert(`⚠️ [${resNo}] 첨부파일이 없습니다.\n결의서 편집 → 📂 파일 업로드에서 이미지를 추가하세요.`);
+      alert(`⚠️ [${resNo}] 첨부파일이 없습니다.\n결의서 편집 → 📂 파일 업로드에서 이미지/PDF를 추가하세요.`);
     }else if(!idbCount){
-      alert(`⚠️ [${resNo}] 첨부파일 메타 ${metaCount}건이 있으나 이미지 데이터가 저장되지 않았습니다.\n결의서 편집 → 📂 파일 업로드로 실제 이미지 파일을 다시 업로드해 주세요.`);
+      alert(`⚠️ [${resNo}] 첨부파일 메타 ${metaCount}건이 있으나 파일 데이터가 저장되지 않았습니다.\n결의서 편집 → 📂 파일 업로드로 실제 파일을 다시 업로드해 주세요.`);
     }else{
-      alert(`⚠️ [${resNo}] 첨부파일 ${idbCount}건이 있으나 이미지가 없습니다.\n(PDF·텍스트 항목은 증빙출력에서 제외됩니다)`);
+      alert(`⚠️ [${resNo}] 첨부파일 ${idbCount}건이 있으나 이미지/PDF가 없습니다.\n텍스트 항목은 증빙출력에서 제외됩니다.`);
     }
     return;
   }
-  toast('🖼️ 증빙사진 불러오는 중...');
-  _openEvModal(orgCode,resNo,r,imgs);
+  toast('🖼️ 증빙파일 불러오는 중...');
+  _openEvModal(orgCode,resNo,r,viewable);
 }
 
 /* ════════════════════════════════
@@ -1760,8 +1767,9 @@ function handleNewFiles(input){
     _editNewFiles.push(file);
     const preview=document.getElementById('new-files-preview');
     const div=document.createElement('div');
-    div.style.cssText=`border:1px solid ${isImg?'#86efac':'#fca5a5'};border-radius:7px;padding:8px 12px;margin-bottom:7px;background:${isImg?'#f0fdf4':'#fff5f5'};`;
-    div.innerHTML=`<div style="font-size:11px;color:#374151;margin-bottom:4px;">${isImg?'🖼️':'📄'} ${file.name.replace(/</g,'&lt;')} (${Math.round(file.size/1024)||1}KB)${isImg?'':' <span style="color:#dc2626;font-weight:600;">⚠️ 이미지 아님 — 증빙출력에 포함 안 됨</span>'}</div>
+    const isPdf=(file.type||'').includes('pdf');
+    div.style.cssText=`border:1px solid #86efac;border-radius:7px;padding:8px 12px;margin-bottom:7px;background:#f0fdf4;`;
+    div.innerHTML=`<div style="font-size:11px;color:#374151;margin-bottom:4px;">${isImg?'🖼️':(isPdf?'📄':'📎')} ${file.name.replace(/</g,'&lt;')} (${Math.round(file.size/1024)||1}KB)</div>
       <input type="text" id="new-label-${idx}" placeholder="붙임 설명 (입력 안하면 파일명 사용)" style="width:100%;padding:6px 10px;border:1px solid #d1d5db;border-radius:5px;font-size:12.5px;font-family:inherit;" />`;
     preview.appendChild(div);
   });
@@ -1919,8 +1927,8 @@ async function saveResEdit(){
   const msgs=[];
   if(deletedIdx.size) msgs.push(`${deletedIdx.size}개 삭제`);
   if(_editNewFiles.length){
-    const imgCnt=_editNewFiles.filter(f=>(f.type||'').startsWith('image/')).length;
-    msgs.push(`파일 ${_editNewFiles.length}개 추가${imgCnt<_editNewFiles.length?` (이미지: ${imgCnt}개만 증빙출력 가능)`:' — 증빙출력 가능'}`);
+    const viewCnt=_editNewFiles.filter(f=>{const t=f.type||'';return t.startsWith('image/')||t.includes('pdf');}).length;
+    msgs.push(`파일 ${_editNewFiles.length}개 추가${viewCnt>0?` (증빙출력 가능: ${viewCnt}개)`:' (증빙출력 불가)'}`);
   }
   if(textAdded.length) msgs.push(`텍스트항목 ${textAdded.length}개 추가 (증빙출력 불가)`);
   toast(`✅ 저장 완료${msgs.length?`\n${msgs.join('\n')}`:''}`, 5000);
