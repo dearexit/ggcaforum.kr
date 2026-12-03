@@ -1554,10 +1554,10 @@ function _openEvModal(orgCode,resNo,r,imgs){
   const grid=document.getElementById('ev-select-grid');
   grid.innerHTML=_evFiles.map((f,i)=>`
     <div style="border:1px solid #e5e7eb;border-radius:8px;overflow:hidden;text-align:center;">
-      <div style="height:110px;background:#f9fafb;display:flex;align-items:center;justify-content:center;overflow:hidden;">
+      <div style="height:72px;background:#f9fafb;display:flex;align-items:center;justify-content:center;overflow:hidden;">
         ${_renderFileMedia(f,'thumb')}
       </div>
-      <div style="padding:3px 4px;font-size:9.5px;color:#6b7280;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${(f.name||'')}">${f.name||'파일'+(i+1)}</div>
+      <div style="padding:2px 4px;font-size:9px;color:#6b7280;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${(f.name||'')}">${f.name||'파일'+(i+1)}</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:0;">
         <button id="ev-ph-${i}" onclick="_setEvType(${i},'photo')"
           style="padding:4px 2px;font-size:10px;border:none;border-right:1px solid #e5e7eb;cursor:pointer;background:#1b3a6b;color:#fff;">
@@ -1578,6 +1578,10 @@ function _openEvModal(orgCode,resNo,r,imgs){
       </div>
     </div>`).join('');
   document.getElementById('ev-select-modal').style.display='flex';
+}
+
+function _setAllEvType(type){
+  _evFiles.forEach((_,i)=>_setEvType(i,type));
 }
 
 function _setEvType(i,type){
@@ -2145,21 +2149,28 @@ async function saveResEdit(){
 
 <!-- 증빙사진 분류 모달 -->
 <div id="ev-select-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:2000;align-items:center;justify-content:center;padding:16px;">
-  <div style="background:#fff;border-radius:12px;max-width:720px;width:100%;max-height:90vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,0.3);">
-    <div style="padding:20px 24px 0;flex-shrink:0;">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+  <div style="background:#fff;border-radius:12px;max-width:980px;width:100%;max-height:92vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,0.3);">
+    <div style="padding:16px 20px 0;flex-shrink:0;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
         <strong style="font-size:15px;">📂 증빙파일 분류 출력</strong>
         <button onclick="_closeEvModal()" style="background:none;border:none;font-size:20px;cursor:pointer;color:#6b7280;">✕</button>
       </div>
-      <p style="font-size:12px;color:#6b7280;margin-bottom:14px;line-height:1.7;">
-        <strong style="color:#1b3a6b;">🏪 물품</strong> 물품구입·식비·다과비 등 2열 그리드 &nbsp;
-        <strong style="color:#065f46;">🧾 영수증</strong> 영수증 2열 그리드 &nbsp;
-        <strong style="color:#92400e;">📸 단독</strong> 회의·강의·행사·근무확인 등 1열 전체 &nbsp;
+      <p style="font-size:11.5px;color:#6b7280;margin-bottom:8px;line-height:1.6;">
+        <strong style="color:#1b3a6b;">🏪 물품</strong> 4개/페이지 그리드 &nbsp;
+        <strong style="color:#065f46;">🧾 영수증</strong> 2개/페이지 그리드 &nbsp;
+        <strong style="color:#92400e;">📸 단독</strong> 1페이지 전체 &nbsp;
         <strong style="color:#6b7280;">✕ 제외</strong> 출력 안함
       </p>
+      <div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;">
+        <span style="font-size:11px;color:#9ca3af;align-self:center;margin-right:2px;">일괄:</span>
+        <button onclick="_setAllEvType('photo')" style="padding:4px 10px;border:1px solid #1b3a6b;border-radius:5px;background:#f0f4ff;color:#1b3a6b;font-size:11px;cursor:pointer;">🏪 전체 물품</button>
+        <button onclick="_setAllEvType('receipt')" style="padding:4px 10px;border:1px solid #065f46;border-radius:5px;background:#f0fdf4;color:#065f46;font-size:11px;cursor:pointer;">🧾 전체 영수증</button>
+        <button onclick="_setAllEvType('single')" style="padding:4px 10px;border:1px solid #92400e;border-radius:5px;background:#fffbeb;color:#92400e;font-size:11px;cursor:pointer;">📸 전체 단독</button>
+        <button onclick="_setAllEvType('exclude')" style="padding:4px 10px;border:1px solid #6b7280;border-radius:5px;background:#f9fafb;color:#6b7280;font-size:11px;cursor:pointer;">✕ 전체 제외</button>
+      </div>
     </div>
-    <div id="ev-select-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;overflow-y:auto;flex:1;padding:0 24px 16px;"></div>
-    <div style="display:flex;gap:8px;justify-content:flex-end;border-top:1px solid #e5e7eb;padding:16px 24px;flex-shrink:0;background:#fff;border-radius:0 0 12px 12px;">
+    <div id="ev-select-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;overflow-y:auto;flex:1;padding:0 20px 14px;"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;border-top:1px solid #e5e7eb;padding:12px 20px;flex-shrink:0;background:#fff;border-radius:0 0 12px 12px;">
       <button onclick="_closeEvModal()" style="padding:8px 16px;border:1px solid #d1d5db;border-radius:6px;background:#f9fafb;cursor:pointer;font-size:13px;">취소</button>
       <button onclick="_doPrintEvidence()" style="padding:8px 22px;background:#1b3a6b;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;font-size:13px;">🖨️ 선택 출력</button>
     </div>
