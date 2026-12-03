@@ -736,7 +736,10 @@ function openDetail(orgCode){
       </div>
     </div>
     <div class="card">
-      <div class="card-header">📄 지출결의서 목록</div>
+      <div class="card-header" style="display:flex;align-items:center;justify-content:space-between;">
+        <span>📄 지출결의서 목록</span>
+        <button onclick="newResolution('${orgCode}')" style="padding:4px 12px;background:#16a34a;color:#fff;border:none;border-radius:5px;font-size:12px;cursor:pointer;font-weight:600;">📝 신규 작성</button>
+      </div>
       <div class="card-body">
         <div style="overflow-x:auto;">
           <table class="data-table">
@@ -1757,7 +1760,7 @@ function saveOrgInfo(){
 /* ════════════════════════════════
    편집 기능 — 결의서 편집 (붙임 설명 + 첨부파일 추가)
 ════════════════════════════════ */
-let _editResOrgCode=null,_editResNo=null,_editNewFiles=[],_editTextEntries=[],_itemCount=0;
+let _editResOrgCode=null,_editResNo=null,_editNewFiles=[],_editTextEntries=[],_itemCount=0,_editIsNew=false;
 
 function _buildItemRowHtml(item,idx){
   const v=s=>String(s||'').replace(/"/g,'&quot;').replace(/</g,'&lt;');
@@ -1795,9 +1798,47 @@ function removeItemRow(idx){
   if(el){el.dataset.removed='true';el.style.display='none';}
 }
 
+function newResolution(orgCode){
+  const d=orgsData[orgCode]?.data;
+  if(!d){toast('단체 데이터를 찾을 수 없습니다.');return;}
+  _editResOrgCode=orgCode;_editResNo=null;_editIsNew=true;
+  _editNewFiles=[];_editTextEntries=[];
+  const today=new Date().toISOString().slice(0,10);
+  const year=new Date().getFullYear();
+  const maxNum=(d.resolutions||[]).reduce((mx,r)=>{const m=(r.resNo||'').match(/(\d+)$/);return m?Math.max(mx,parseInt(m[1])):mx;},0);
+  const autoNo=`${year}-${String(maxNum+1).padStart(3,'0')}`;
+  document.getElementById('res-edit-title').textContent=`📝 신규 지출결의서 — ${d.orgName||orgCode}`;
+  _itemCount=1;
+  let html=`<div class="edit-section-title">📋 기본정보</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:4px;">
+      <div class="edit-field-row" style="margin:0;"><label>결의번호</label>
+        <input id="edit-resNo" type="text" value="${autoNo}" /></div>
+      <div class="edit-field-row" style="margin:0;"><label>발의일자</label>
+        <input id="edit-planDate" type="date" value="${today}" /></div>
+      <div class="edit-field-row" style="margin:0;"><label>지출일자</label>
+        <input id="edit-payDate" type="date" value="${today}" /></div>
+    </div>
+    <div class="edit-section-title">💰 지출항목</div>
+    <div id="items-edit-list" data-count="1">${_buildItemRowHtml({},0)}</div>
+    <button onclick="addItemRow()" style="padding:7px 14px;border:1px solid #1b3a6b;border-radius:6px;background:#f0f4ff;color:#1b3a6b;font-size:12px;cursor:pointer;font-weight:600;margin-bottom:4px;">+ 항목 추가</button>
+    <div class="edit-section-title">📎 첨부파일</div>
+    <div style="color:#9ca3af;font-size:13px;padding:4px 0 8px;">파일을 추가하려면 아래 버튼을 사용하세요.</div>
+    <div id="text-entries-preview"></div>
+    <button onclick="addTextEntry()" style="padding:7px 14px;border:1px solid #7c3aed;border-radius:6px;background:#f5f3ff;color:#7c3aed;font-size:12px;cursor:pointer;font-weight:600;margin-bottom:10px;">+ 파일명 추가 (텍스트만)</button>
+    <div id="new-files-preview"></div>
+    <label style="display:flex;align-items:center;gap:10px;padding:11px 14px;border:2px dashed #d1d5db;border-radius:7px;cursor:pointer;color:#6b7280;font-size:13px;background:#fafafa;margin-top:4px;">
+      <span>📂 파일 업로드 (이미지, PDF 등)</span>
+      <input type="file" multiple accept="image/*,.pdf" style="display:none;" onchange="handleNewFiles(this)" />
+    </label>`;
+  const fields=document.getElementById('res-edit-fields');
+  fields.innerHTML=html;
+  fields.dataset.existingCount=0;
+  document.getElementById('res-edit-modal').style.display='flex';
+}
+
 async function editResolution(orgCode,resNo){
   _editResOrgCode=orgCode;
-  _editResNo=resNo;
+  _editResNo=resNo;_editIsNew=false;
   _editNewFiles=[];_editTextEntries=[];
   const d=orgsData[orgCode]?.data;
   if(!d){toast('단체 데이터를 찾을 수 없습니다.');return;}
@@ -1917,14 +1958,26 @@ function removeTextEntry(idx){
 
 function closeResEditModal(){
   document.getElementById('res-edit-modal').style.display='none';
-  _editResOrgCode=null;_editResNo=null;_editNewFiles=[];_editTextEntries=[];
+  _editResOrgCode=null;_editResNo=null;_editNewFiles=[];_editTextEntries=[];_editIsNew=false;
 }
 
 async function saveResEdit(){
-  if(!_editResOrgCode||!_editResNo)return;
+  if(!_editResOrgCode)return;
   const d=orgsData[_editResOrgCode].data;
-  const r=(d.resolutions||[]).find(x=>x.resNo===_editResNo);
-  if(!r)return;
+  let r;
+  if(_editIsNew){
+    const newResNo=(document.getElementById('edit-resNo')?.value||'').trim();
+    if(!newResNo){toast('결의번호를 입력하세요.');return;}
+    if((d.resolutions||[]).find(x=>x.resNo===newResNo)){toast('이미 존재하는 결의번호입니다.');return;}
+    r={resNo:newResNo,attachmentFiles:[]};
+    if(!d.resolutions) d.resolutions=[];
+    d.resolutions.push(r);
+    _editResNo=newResNo;
+  }else{
+    if(!_editResNo)return;
+    r=(d.resolutions||[]).find(x=>x.resNo===_editResNo);
+    if(!r)return;
+  }
 
   // 기본정보 저장
   const newResNo=(document.getElementById('edit-resNo')?.value||'').trim();
