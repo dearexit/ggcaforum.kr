@@ -707,7 +707,8 @@ function openDetail(orgCode){
         <button onclick="event.stopPropagation();printResDetail('${orgCode}','${r.resNo}')" style="padding:3px 10px;background:#475569;color:#fff;border:none;border-radius:4px;font-size:11px;cursor:pointer;margin-right:4px;">🖨️ 출력</button>
         <button onclick="event.stopPropagation();downloadResZip('${orgCode}','${r.resNo}')" style="padding:3px 10px;background:#1b3a6b;color:#fff;border:none;border-radius:4px;font-size:11px;cursor:pointer;margin-right:4px;">📦 ZIP${attCount?` (첨부${attCount})`:''}</button>
         <button onclick="event.stopPropagation();printOrgEvidence('${orgCode}','${r.resNo}')" style="padding:3px 10px;background:#0891b2;color:#fff;border:none;border-radius:4px;font-size:11px;cursor:pointer;margin-right:4px;">🖼️ 증빙출력</button>
-        <button onclick="event.stopPropagation();editResolution('${orgCode}','${r.resNo}')" style="padding:3px 10px;background:#7c3aed;color:#fff;border:none;border-radius:4px;font-size:11px;cursor:pointer;">✏️ 편집</button>
+        <button onclick="event.stopPropagation();editResolution('${orgCode}','${r.resNo}')" style="padding:3px 10px;background:#7c3aed;color:#fff;border:none;border-radius:4px;font-size:11px;cursor:pointer;margin-right:4px;">✏️ 편집</button>
+        <button onclick="event.stopPropagation();deleteResolution('${orgCode}','${r.resNo}')" style="padding:3px 10px;background:#dc2626;color:#fff;border:none;border-radius:4px;font-size:11px;cursor:pointer;">🗑️ 삭제</button>
       </td>
     </tr>`;
   }).join('');
@@ -1959,6 +1960,17 @@ function removeTextEntry(idx){
 function closeResEditModal(){
   document.getElementById('res-edit-modal').style.display='none';
   _editResOrgCode=null;_editResNo=null;_editNewFiles=[];_editTextEntries=[];_editIsNew=false;
+}
+
+async function deleteResolution(orgCode,resNo){
+  if(!confirm(`결의서 [${resNo}]을(를) 삭제합니다.\n첨부파일도 함께 삭제됩니다.\n\n이 작업은 되돌릴 수 없습니다. 계속하시겠습니까?`)) return;
+  const d=orgsData[orgCode]?.data;
+  if(!d){toast('단체 데이터를 찾을 수 없습니다.');return;}
+  d.resolutions=(d.resolutions||[]).filter(r=>r.resNo!==resNo);
+  try{await MonitorAttachDB.del(`${orgCode}__${resNo}`);}catch(e){}
+  saveLocal();
+  toast(`🗑️ 결의서 [${resNo}] 삭제 완료`);
+  openDetail(orgCode);
 }
 
 async function saveResEdit(){
