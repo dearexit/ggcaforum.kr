@@ -370,12 +370,26 @@ function doGet(e) {
         } catch(err) {}
       }
     });
+    const json = JSON.stringify(result);
+    const cb = e && e.parameter && e.parameter.callback;
+    if (cb) {
+      return ContentService
+        .createTextOutput(cb + '(' + json + ')')
+        .setMimeType(ContentService.MimeType.JAVASCRIPT);
+    }
     return ContentService
-      .createTextOutput(JSON.stringify(result))
+      .createTextOutput(json)
       .setMimeType(ContentService.MimeType.JSON);
   } catch(err) {
+    const json = JSON.stringify({ error: err.message });
+    const cb = e && e.parameter && e.parameter.callback;
+    if (cb) {
+      return ContentService
+        .createTextOutput(cb + '(' + json + ')')
+        .setMimeType(ContentService.MimeType.JAVASCRIPT);
+    }
     return ContentService
-      .createTextOutput(JSON.stringify({ error: err.message }))
+      .createTextOutput(json)
       .setMimeType(ContentService.MimeType.JSON);
   }
 }</pre>
@@ -536,33 +550,54 @@ async function _storeAttachFiles(orgCode, resolutions){
   return total;
 }
 
-async function fetchFromGas(){
+async function _processGasJson(json){
+  let count=0,totalAttach=0;
+  for(const [orgCode,entry] of Object.entries(json)){
+    if(entry.data){
+      const n=await _storeAttachFiles(orgCode, entry.data.resolutions||[]);
+      totalAttach+=n;
+      orgsData[orgCode]={data:entry.data,syncedAt:entry.syncedAt||'',source:'gas'};
+      count++;
+    }
+  }
+  saveLocal();renderDashboard();
+  document.getElementById('last-refresh').textContent='최근 갱신: '+fmtDateTime(new Date().toISOString());
+  return {count,totalAttach};
+}
+
+function fetchFromGas(){
   if(!gasUrl){toast('Apps Script URL이 설정되지 않았습니다.');return;}
   const status=document.getElementById('url-status');
   status.innerHTML='<span style="color:#7c3aed;">🔄 데이터 불러오는 중...</span>';
   toast('🔄 데이터 불러오는 중... 잠시 기다려 주세요.',8000);
-  try{
-    const resp=await fetch(gasUrl,{method:'GET',redirect:'follow'});
-    if(!resp.ok) throw new Error(`HTTP ${resp.status}`);
-    const json=await resp.json();
-    let count=0,totalAttach=0;
-    for(const [orgCode,entry] of Object.entries(json)){
-      if(entry.data){
-        const n=await _storeAttachFiles(orgCode, entry.data.resolutions||[]);
-        totalAttach+=n;
-        orgsData[orgCode]={data:entry.data,syncedAt:entry.syncedAt||'',source:'gas'};
-        count++;
-      }
-    }
-    saveLocal();
-    status.innerHTML=`<span style="color:#2d6a4f;">✅ ${count}개 단체 데이터 불러오기 완료${totalAttach?` (첨부파일 ${totalAttach}개)`:''}</span>`;
-    renderDashboard();
-    document.getElementById('last-refresh').textContent='최근 갱신: '+fmtDateTime(new Date().toISOString());
-    toast(`✅ ${count}개 단체 데이터 갱신 완료${totalAttach?` · 첨부파일 ${totalAttach}개`:''}`);
-  }catch(e){
-    status.innerHTML=`<span style="color:#dc2626;">❌ 불러오기 실패: ${e.message} (CORS 오류 시 JSON 방식 사용)</span>`;
+
+  /* JSONP 방식 — CORS 없이 GAS 데이터 로드 */
+  const cbName='__gasCallback_'+Date.now()+'__';
+  const script=document.createElement('script');
+  const tid=setTimeout(()=>{
+    delete window[cbName];script.remove();
+    status.innerHTML='<span style="color:#dc2626;">❌ 불러오기 실패: 타임아웃 (30초)</span>';
     toast('❌ 데이터 불러오기 실패');
-  }
+  },30000);
+
+  window[cbName]=async(json)=>{
+    clearTimeout(tid);delete window[cbName];script.remove();
+    try{
+      const {count,totalAttach}=await _processGasJson(json);
+      status.innerHTML=`<span style="color:#2d6a4f;">✅ ${count}개 단체 데이터 불러오기 완료${totalAttach?` (첨부파일 ${totalAttach}개)`:''}</span>`;
+      toast(`✅ ${count}개 단체 데이터 갱신 완료${totalAttach?` · 첨부파일 ${totalAttach}개`:''}`);
+    }catch(e){
+      status.innerHTML=`<span style="color:#dc2626;">❌ 처리 실패: ${e.message}</span>`;
+      toast('❌ 데이터 처리 실패');
+    }
+  };
+  script.onerror=()=>{
+    clearTimeout(tid);delete window[cbName];script.remove();
+    status.innerHTML='<span style="color:#dc2626;">❌ 불러오기 실패: GAS 스크립트 로드 오류</span>';
+    toast('❌ 데이터 불러오기 실패');
+  };
+  script.src=gasUrl+(gasUrl.includes('?')?'&':'?')+'callback='+cbName;
+  document.head.appendChild(script);
 }
 
 function refreshData(){
